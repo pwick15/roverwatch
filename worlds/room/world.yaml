@@ -1,0 +1,12 @@
+# Minimal world: the room and one robot. People come later (pedsim bridge).
+properties: {}
+
+layers:
+  - name: map
+    map: map.yaml
+    color: [0.7, 0.7, 0.7, 1]
+
+models:
+  - name: robot
+    pose: [1.0, 1.0, 0.0]  # x, y (m), yaw (rad)
+    model: robot.model.yaml

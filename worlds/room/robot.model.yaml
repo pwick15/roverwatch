@@ -1,0 +1,39 @@
+# Small differential-drive robot with a 360° 2D LiDAR.
+
+bodies:
+  - name: base_link  # ROS convention for the robot's main frame; Nav2 expects it
+    type: dynamic
+    color: [0.2, 0.4, 1.0, 1.0]
+    footprints:
+      - type: circle
+        radius: 0.2
+        density: 1.0
+
+plugins:
+  # Takes velocity commands, publishes odometry. Two odometry topics:
+  # /odom (what the robot believes) and ground truth (what really happened).
+  - type: DiffDrive
+    name: diff_drive
+    body: base_link
+    odom_frame_id: odom
+    twist_sub: cmd_vel
+    odom_pub: odom
+    ground_truth_pub: odometry/ground_truth
+    pub_rate: 20
+    # No motor speed/acceleration limits: this Flatland fork's DiffDrive doesn't
+    # support them (its docs say otherwise), so the robot follows commands
+    # instantly. Limits are the supervisor's job anyway (SR-03/04).
+
+  # Roughly a low-cost 360° LiDAR: 1° steps, 10 Hz, ~1 cm noise.
+  # max stops one step short of +π so the first and last beam don't overlap.
+  - type: Laser
+    name: laser
+    body: base_link
+    frame: laser
+    topic: scan
+    broadcast_tf: true
+    origin: [0, 0, 0]
+    range: 10.0
+    angle: {min: -3.141593, max: 3.124139, increment: 0.017453}
+    noise_std_dev: 0.01
+    update_rate: 10
