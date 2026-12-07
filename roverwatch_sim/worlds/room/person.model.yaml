@@ -1,0 +1,16 @@
+# A person as the LiDAR sees them. Spawned and moved by people_bridge.
+#
+# A 2D LiDAR sits at shin height, so it sees legs, not a body: one 0.2 m
+# radius circle approximates a pair of legs. (pedsim's own 0.25 m agent
+# radius is personal space for its social force model, not a body size.)
+#
+# kinematic: moved only by the bridge, never knocked around by collisions.
+
+bodies:
+  - name: body
+    type: kinematic
+    color: [1.0, 0.5, 0.0, 1.0]
+    footprints:
+      - type: circle
+        radius: 0.2
+        density: 1.0

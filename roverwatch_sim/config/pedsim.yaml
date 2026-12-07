@@ -1,0 +1,15 @@
+# pedsim_simulator settings. Based on pedsim's own config/params.yaml; changed
+# lines are marked.
+pedsim_simulator:
+  ros__parameters:
+    op_mode: 1                  # teleoperation: robot position comes from TF, not pedsim
+    odom_frame_id: "odom"
+    base_frame_id: "base_link"  # changed: Flatland's robot frame (pedsim default: base_footprint)
+    robot_radius: 0.2           # changed: matches robot.model.yaml
+    agent_radius: 0.25          # personal space in the social force model
+    max_robot_speed: 1.0        # changed: robot speed pedsim assumes when predicting it
+    groups_enabled: true        # people created together walk as a group
+    force_social: 10.0
+    update_rate: 25.0
+    simulation_factor: 1.0
+    queue_size: 10

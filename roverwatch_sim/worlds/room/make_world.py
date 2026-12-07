@@ -45,6 +45,11 @@ PEOPLE = [
     (7.0, 1.0, 1, ["se", "nw"]),  # crosses the room diagonally
 ]
 
+# The robot also needs a pedsim agent, so people avoid it. Its position is then
+# taken from TF (op_mode 1 in config/pedsim.yaml), so this is only where it
+# starts: keep in sync with the robot's pose in world.yaml.
+ROBOT_START = (1.0, 1.0)
+
 FREE, OCCUPIED = 254, 0  # map_server convention: dark = occupied
 
 
@@ -82,6 +87,12 @@ def write_scene(rects):
             lines.append(f'  <obstacle x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}"/>')
     for wid, (x, y, r) in WAYPOINTS.items():
         lines.append(f'  <waypoint id="{wid}" x="{x}" y="{y}" r="{r}"/>')
+    # type 2 = robot. pedsim wants every agent to have a waypoint; it's unused here.
+    rx, ry = ROBOT_START
+    lines.append(f'  <waypoint id="robot_start" x="{rx}" y="{ry}" r="0.3"/>')
+    lines.append(f'  <agent x="{rx}" y="{ry}" n="1" dx="0" dy="0" type="2">')
+    lines.append('    <addwaypoint id="robot_start"/>')
+    lines.append("  </agent>")
     for x, y, n, route in PEOPLE:
         spread = 0.5 if n > 1 else 0
         lines.append(f'  <agent x="{x}" y="{y}" n="{n}" dx="{spread}" dy="{spread}" type="0">')
