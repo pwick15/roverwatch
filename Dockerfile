@@ -1,5 +1,5 @@
 # roverwatch simulation environment: ROS 2 + Nav2 + 2D simulator.
-# Part 1: ROS 2 + Nav2. Part 2: Flatland (done), pedsim (todo), built from source.
+# Part 1: ROS 2 + Nav2. Part 2: Flatland and pedsim, built from source.
 
 # Humble, not Jazzy: the only ROS 2 ports of Flatland and pedsim target Humble.
 # ros-base = no GUI tools (we run headless); already includes colcon and rosdep.
@@ -48,6 +48,37 @@ RUN apt-get update \
 # on the 8 GB Mac. Release build; tests off since we don't change Flatland.
 RUN source /opt/ros/humble/setup.bash \
     && MAKEFLAGS=-j2 colcon build --parallel-workers 1 \
+        --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+
+# ---- Part 2b: pedsim (from source) -------------------------------------------
+# Moves the simulated people with the social force model. stephenadhi's port is
+# the original ROS 2 (Humble) port. Own block so changes here don't force a
+# Flatland rebuild.
+ARG PEDSIM_REPO=https://github.com/stephenadhi/pedsim_ros.git
+ARG PEDSIM_COMMIT=09cf5d40e28636165f90050d63c0c5eb52641387
+RUN git init -q src/pedsim_ros \
+    && git -C src/pedsim_ros fetch -q --depth 1 ${PEDSIM_REPO} ${PEDSIM_COMMIT} \
+    && git -C src/pedsim_ros checkout -q FETCH_HEAD
+
+# Keep only the core: pedsim (libpedsim), pedsim_msgs, pedsim_srvs, pedsim_utils,
+# pedsim_simulator. Skipped:
+#   pedsim_gazebo_plugin, pedsim_rviz_plugin - Gazebo / GUI, not used
+#   pedsim_visualizer - depends on dynamic_reconfigure, a ROS 1 package
+#   pedsim_ros        - metapackage listing a pedsim_sensors that doesn't exist
+#   pedsim_tf2        - publishes TF frames per person; the bridge won't need them
+RUN touch src/pedsim_ros/{pedsim_gazebo_plugin,pedsim_rviz_plugin,pedsim_visualizer,pedsim_ros,pedsim_tf2}/COLCON_IGNORE
+
+# pedsim_simulator links Qt5 (for its signal/slot event system, no GUI) and
+# Boost program_options, but its package.xml doesn't declare them, so rosdep
+# can't find them. Installed by name instead.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends qtbase5-dev libboost-program-options-dev \
+    && rosdep install --from-paths src/pedsim_ros --ignore-src --rosdistro humble -y \
+    && rm -rf /var/lib/apt/lists/*
+
+# --packages-up-to: build pedsim_simulator and what it needs, leave Flatland alone.
+RUN source /opt/ros/humble/setup.bash \
+    && MAKEFLAGS=-j2 colcon build --parallel-workers 1 --packages-up-to pedsim_simulator \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 # Our entrypoint also sources /ws/install, so the packages built above are
