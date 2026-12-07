@@ -20,5 +20,10 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     # Nodes go here as "name = module:function", runnable with `ros2 run roverwatch_sim <name>`.
-    entry_points={"console_scripts": ["people_bridge = roverwatch_sim.people_bridge:main"]},
+    entry_points={
+        "console_scripts": [
+            "people_bridge = roverwatch_sim.people_bridge:main",
+            "check_people = roverwatch_sim.check_people:main",
+        ]
+    },
 )

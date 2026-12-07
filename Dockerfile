@@ -60,6 +60,11 @@ RUN git init -q src/pedsim_ros \
     && git -C src/pedsim_ros fetch -q --depth 1 ${PEDSIM_REPO} ${PEDSIM_COMMIT} \
     && git -C src/pedsim_ros checkout -q FETCH_HEAD
 
+# Our one change to pedsim: Helbing (2000) contact forces, so people can't walk
+# through each other or the robot. Kept as a patch so the change is reviewable.
+COPY docker/patches/pedsim-contact-force.patch /tmp/
+RUN git -C src/pedsim_ros apply /tmp/pedsim-contact-force.patch
+
 # Keep only the core: pedsim (libpedsim), pedsim_msgs, pedsim_srvs, pedsim_utils,
 # pedsim_simulator. Skipped:
 #   pedsim_gazebo_plugin, pedsim_rviz_plugin - Gazebo / GUI, not used

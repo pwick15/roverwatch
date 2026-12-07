@@ -1,0 +1,84 @@
+diff --git a/3rdparty/libpedsim/include/pedsim/ped_agent.h b/3rdparty/libpedsim/include/pedsim/ped_agent.h
+index 71693de..694411c 100644
+--- a/3rdparty/libpedsim/include/pedsim/ped_agent.h
++++ b/3rdparty/libpedsim/include/pedsim/ped_agent.h
+@@ -52,6 +52,7 @@ class LIBEXPORT Tagent {
+   virtual Tvector socialForce() const;
+   virtual Tvector obstacleForce() const;
+   virtual Tvector myForce(Tvector desired) const;
++  virtual Tvector contactForce() const;  // roverwatch: see ped_agent.cpp
+   virtual Twaypoint* getCurrentWaypoint() const = 0;
+ 
+   virtual void setPosition(double px, double py, double pz = 0);
+@@ -118,6 +119,7 @@ class LIBEXPORT Tagent {
+   Ped::Tvector socialforce;
+   Ped::Tvector obstacleforce;
+   Ped::Tvector myforce;
++  Ped::Tvector contactforce;
+ };
+ }
+ #endif
+diff --git a/3rdparty/libpedsim/src/ped_agent.cpp b/3rdparty/libpedsim/src/ped_agent.cpp
+index 1448d03..1c221d3 100644
+--- a/3rdparty/libpedsim/src/ped_agent.cpp
++++ b/3rdparty/libpedsim/src/ped_agent.cpp
+@@ -223,6 +223,42 @@ Ped::Tvector Ped::Tagent::myForce(Ped::Tvector e) const {
+   return Ped::Tvector();
+ }
+ 
++/// roverwatch addition: body contact forces from Helbing, Farkas & Vicsek
++/// (2000), "Simulating dynamical features of escape panic", Nature 407.
++///
++/// socialForce() above (Moussaid-Helbing 2009) steers people round each other
++/// but fades out for anyone beside them and has no contact term, so agents,
++/// including the robot, could walk through each other. These two isotropic
++/// terms keep bodies apart:
++///   repulsion  A * exp((r_ij - d_ij) / B)    short-range personal space
++///   body       k * max(r_ij - d_ij, 0)       only while bodies overlap
++/// acting along the unit vector from the other agent to this one. A and k are
++/// the paper's values divided by an 80 kg body mass, since forces here are
++/// accelerations. The paper's sliding-friction term is left out: it matters in
++/// dense jams, not at these crowd sizes.
++/// Deliberately not scaled by forceFactorSocial, so tuning steering leaves
++/// contact physics alone.
++Ped::Tvector Ped::Tagent::contactForce() const {
++  const double A = 2000.0 / 80.0;  // m/s^2
++  const double B = 0.08;           // m
++  const double k = 1.2e5 / 80.0;   // 1/s^2
++  const double cutoff = 1.0;       // m beyond touching; repulsion < 1e-4 m/s^2 there
++
++  Tvector force;
++  for (const Ped::Tagent *other : neighbors) {
++    if (other->id == id)
++      continue;
++    Tvector diff = p - other->p;
++    double d = diff.length();
++    double overlap = agentRadius + other->agentRadius - d;
++    if (d < 1e-6 || overlap < -cutoff)
++      continue;  // exactly coincident (no direction) or too far to matter
++    double amount = A * exp(overlap / B) + (overlap > 0 ? k * overlap : 0.0);
++    force += amount * (diff / d);
++  }
++  return force;
++}
++
+ void Ped::Tagent::computeForces() {
+   // update neighbors
+   // NOTE - have a config value for the neighbor range
+@@ -236,6 +272,7 @@ void Ped::Tagent::computeForces() {
+   if (forceFactorObstacle > 0)
+     obstacleforce = obstacleForce();
+   myforce = myForce(desiredDirection);
++  contactforce = contactForce();
+ }
+ 
+ /// Does the agent dynamics stuff. Calls the methods to calculate the individual
+@@ -248,7 +285,7 @@ void Ped::Tagent::computeForces() {
+ void Ped::Tagent::move(double stepSizeIn) {
+   // sum of all forces --> acceleration
+   a = forceFactorDesired * desiredforce + forceFactorSocial * socialforce +
+-      forceFactorObstacle * obstacleforce + myforce;
++      forceFactorObstacle * obstacleforce + myforce + contactforce;
+ 
+   // calculate the new velocity
+   if (getTeleop() == false) {
