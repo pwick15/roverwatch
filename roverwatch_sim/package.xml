@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>roverwatch_sim</name>
+  <version>0.1.0</version>
+  <description>Simulation glue for roverwatch: room world, launch files, pedsim-to-Flatland bridge.</description>
+  <!-- TODO: fill in maintainer email and pick a licence before publishing -->
+  <maintainer email="todo@example.com">Punjaya</maintainer>
+  <license>TODO</license>
+
+  <!-- Runtime only: this package is Python, nothing to compile against. -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>flatland_server</exec_depend>
+  <exec_depend>flatland_plugins</exec_depend>
+  <exec_depend>flatland_msgs</exec_depend>
+  <exec_depend>pedsim_simulator</exec_depend>
+  <exec_depend>pedsim_msgs</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

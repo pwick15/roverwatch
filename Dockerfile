@@ -81,6 +81,12 @@ RUN source /opt/ros/humble/setup.bash \
     && MAKEFLAGS=-j2 colcon build --parallel-workers 1 --packages-up-to pedsim_simulator \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
+# ---- Part 3: our own packages --------------------------------------------------
+# Last, because it changes most often: editing our code only reruns these lines.
+COPY roverwatch_sim src/roverwatch/roverwatch_sim
+RUN source /opt/ros/humble/setup.bash \
+    && colcon build --packages-select roverwatch_sim
+
 # Our entrypoint also sources /ws/install, so the packages built above are
 # visible to `ros2` (the base image's entrypoint only sources /opt/ros).
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
