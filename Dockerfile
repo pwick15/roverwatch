@@ -94,9 +94,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Last, because it changes most often: editing our code only reruns these lines.
+COPY roverwatch_core src/roverwatch/roverwatch_core
 COPY roverwatch_sim src/roverwatch/roverwatch_sim
 RUN source /opt/ros/humble/setup.bash \
-    && colcon build --packages-select roverwatch_sim
+    && colcon build --packages-select roverwatch_core roverwatch_sim
 
 # Our entrypoint also sources /ws/install, so the packages built above are
 # visible to `ros2` (the base image's entrypoint only sources /opt/ros).

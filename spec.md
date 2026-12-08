@@ -62,11 +62,17 @@ Each requirement gets an ID and at least one unit test. Thresholds are starting 
 | SR-04 | Limit acceleration and deceleration                               | Robot spec                   |
 | SR-05 | Stop if no planner command arrives within the timeout             | 200 ms                       |
 | SR-06 | Stop if LiDAR data is stale or invalid (NaN, out of range, empty) | 200 ms                       |
-| SR-07 | Never enter a keep-out zone                                       | Polygons from config         |
+| SR-07 | Never enter a keep-out zone (after v1)                            | Polygons from config         |
 | SR-08 | Log every intervention with a reason code and timestamp           | Every tick it acts           |
 | SR-09 | Recover to normal only after the fault has cleared for a set time | 1 s                          |
+| SR-10 | Stop before hitting any obstacle in the robot's path, walls included | Stopping distance + 0.1 m |
 
 Stopping distance: `d = v * t_react + v^2 / (2 * a_brake)`.
+
+Two tiers of obstacle. The LiDAR can't tell a person from a wall, so:
+
+- **Any obstacle** (walls included) only triggers the small collision guard, SR-10. It uses raw LiDAR distances, so it doesn't depend on localisation.
+- **A likely person** is a LiDAR hit that doesn't match a wall on the known map. Only these get the larger SR-01 and SR-02 margins, so walls don't slow the robot everywhere. Bad localisation makes walls look unexpected, which errs towards extra slowing, not missed stops. The real risk is a person standing against a wall; the ground-truth metrics measure it.
 
 Design rules for the core: fixed time step, deterministic, no memory allocation in the control loop, so the same code could later run on an STM32.
 
@@ -78,6 +84,8 @@ Every tick logs two things:
 - ground truth from the simulator (where people really were)
 
 Faults: LiDAR dropout, delayed data, noise, planner freeze, and a rogue planner that drives at people (optionally an LLM issuing commands).
+
+Stage 2, after the main set: localisation error (pose off by 5 to 20 cm). The main set runs with perfect localisation as a controlled baseline; stage 2 measures how much worse the people tier gets on a realistically localised robot.
 
 Run many randomised scenarios with and without the supervisor.
 

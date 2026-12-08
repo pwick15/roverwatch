@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>roverwatch_core</name>
+  <version>0.1.0</version>
+  <description>roverwatch safety supervisor core: plain C++17, no ROS dependency.</description>
+  <maintainer email="todo@example.com">Punjaya</maintainer>
+  <license>TODO</license>
+
+  <!-- Plain CMake package: colcon builds it, but nothing here depends on ROS. -->
+  <buildtool_depend>cmake</buildtool_depend>
+  <test_depend>gtest</test_depend>
+
+  <export>
+    <build_type>cmake</build_type>
+  </export>
+</package>
