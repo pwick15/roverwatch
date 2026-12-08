@@ -87,6 +87,12 @@ RUN source /opt/ros/humble/setup.bash \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 # ---- Part 3: our own packages --------------------------------------------------
+# MCAP rosbag storage, so recordings open directly in Foxglove. Here rather than
+# Part 1 so adding it didn't force a Flatland/pedsim rebuild.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ros-humble-rosbag2-storage-mcap \
+    && rm -rf /var/lib/apt/lists/*
+
 # Last, because it changes most often: editing our code only reruns these lines.
 COPY roverwatch_sim src/roverwatch/roverwatch_sim
 RUN source /opt/ros/humble/setup.bash \
@@ -95,5 +101,6 @@ RUN source /opt/ros/humble/setup.bash \
 # Our entrypoint also sources /ws/install, so the packages built above are
 # visible to `ros2` (the base image's entrypoint only sources /opt/ros).
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
+COPY --chmod=755 docker/record_demo.sh /usr/local/bin/record_demo
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["bash"]

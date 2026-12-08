@@ -1,5 +1,9 @@
 # Personal notes, not part of the project
 TODO.md
+notes/
 
 # macOS
 .DS_Store
+
+# Recorded rosbags (large; regenerate with record_demo)
+bags/
