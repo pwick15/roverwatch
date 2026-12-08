@@ -11,14 +11,16 @@ bodies:
 
 plugins:
   # Takes velocity commands, publishes odometry. Two odometry topics:
-  # /odom (what the robot believes) and ground truth (what really happened).
+  # odom (what the robot believes) and ground truth (what really happened).
+  # Prefixed robot/ by hand: unlike Laser, DiffDrive doesn't namespace its
+  # topics, and a bare /cmd_vel would collide with Nav2's (different type).
   - type: DiffDrive
     name: diff_drive
     body: base_link
     odom_frame_id: odom
-    twist_sub: cmd_vel
-    odom_pub: odom
-    ground_truth_pub: odometry/ground_truth
+    twist_sub: robot/cmd_vel
+    odom_pub: robot/odom
+    ground_truth_pub: robot/odometry/ground_truth
     pub_rate: 20
     # No motor speed/acceleration limits: this Flatland fork's DiffDrive doesn't
     # support them (its docs say otherwise), so the robot follows commands
