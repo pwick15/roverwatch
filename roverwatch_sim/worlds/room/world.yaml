@@ -8,5 +8,5 @@ layers:
 
 models:
   - name: robot
-    pose: [1.0, 1.0, 0.0]  # x, y (m), yaw (rad)
+    pose: [3.0, 3.5, 0.0]  # x, y (m), yaw (rad); ROBOT_START in make_world.py
     model: robot.model.yaml

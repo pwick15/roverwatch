@@ -23,8 +23,9 @@ from pedsim_msgs.msg import AgentStates
 from rclpy.node import Node
 
 TOUCH_DISTANCE = 0.40
-# On the diagonal walker's, shelf walker's and lap walkers' routes (make_world.py).
-SPOTS = [(4.0, 3.0), (4.4, 2.9), (2.5, 4.0)]
+# On walking routes (make_world.py): where the diagonals cross, the lap walkers'
+# east side, and the path of the person pacing behind the right shelf.
+SPOTS = [(7.5, 6.0), (13.5, 6.0), (12.2, 6.0)]
 
 
 def main():

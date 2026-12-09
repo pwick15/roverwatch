@@ -13,14 +13,18 @@ from pathlib import Path
 HERE = Path(__file__).parent
 
 RESOLUTION = 0.05  # metres per pixel, must match map.yaml
-WIDTH_M, HEIGHT_M = 8.0, 6.0
+WIDTH_M, HEIGHT_M = 15.0, 12.0  # about a care-home lounge or a warehouse bay
 WALL = 0.1  # outer wall thickness
 
-# Obstacles as (x_min, y_min, x_max, y_max), origin bottom-left.
-# The shelf is long enough to hide a person who then steps out (spec fault 4).
+# Obstacles as (x_min, y_min, x_max, y_max), origin bottom-left. Each sits in
+# one of the four triangles between the room's diagonals, clear of every
+# walking route below. The shelves are long enough to hide a person who then
+# steps out (spec fault 4).
 OBSTACLES = [
-    (3.0, 3.5, 4.5, 3.8),  # shelf
-    (5.5, 1.5, 5.9, 1.9),  # pillar
+    (5.5, 9.0, 9.5, 9.3),  # shelf, top
+    (11.0, 4.5, 11.3, 7.5),  # shelf, right
+    (6.5, 2.5, 8.5, 3.5),  # table, bottom
+    (3.0, 5.8, 3.4, 6.2),  # pillar, left
 ]
 
 # pedsim waypoints: id -> (x, y, radius). A person heads for each waypoint in
@@ -28,27 +32,33 @@ OBSTACLES = [
 # People walk straight at their next waypoint (the social force model has no
 # path planning), so routes need a waypoint at each corner they must get round.
 WAYPOINTS = {
-    "nw": (1.0, 5.0, 0.4),
-    "ne": (7.0, 5.0, 0.4),
-    "se": (7.0, 1.0, 0.4),
-    "sw": (1.0, 2.5, 0.4),
-    "behind_shelf": (3.75, 4.6, 0.3),
-    "shelf_end": (5.0, 3.65, 0.3),  # just past the shelf's east end
-    "front_shelf": (3.75, 2.3, 0.3),
+    "nw": (1.5, 10.5, 0.4),
+    "ne": (13.5, 10.5, 0.4),
+    "se": (13.5, 1.5, 0.4),
+    "sw": (1.5, 1.5, 0.4),
+    "behind_shelf": (7.5, 9.9, 0.3),
+    "shelf_ne": (10.1, 9.9, 0.3),  # round the top shelf's east end
+    "shelf_se": (10.1, 8.3, 0.3),
+    "front_shelf": (7.5, 8.3, 0.3),
+    "right_north": (12.2, 8.3, 0.3),  # behind the right shelf, seen from the room
+    "right_south": (12.2, 3.7, 0.3),
 }
 
 # People: (x, y, count, route). With count > 1, pedsim scatters them randomly
-# within ±0.5 m of (x, y).
+# within ±0.5 m of (x, y). 7 people in 180 m², with routes that cross.
 PEOPLE = [
-    (6.5, 5.0, 2, ["ne", "se", "sw", "nw"]),  # walk laps of the room
-    (3.75, 4.6, 1, ["behind_shelf", "shelf_end", "front_shelf", "shelf_end"]),  # steps out from behind the shelf
-    (7.0, 1.0, 1, ["se", "nw"]),  # crosses the room diagonally
+    (13.0, 10.5, 2, ["ne", "se", "sw", "nw"]),  # laps of the room, anticlockwise
+    (2.0, 1.5, 1, ["se", "ne", "nw", "sw"]),  # a lap the other way: meets them head-on
+    (13.5, 2.0, 1, ["se", "nw"]),  # crosses the room diagonally
+    (2.0, 2.0, 1, ["sw", "ne"]),  # the other diagonal
+    (7.5, 9.9, 1, ["behind_shelf", "shelf_ne", "shelf_se", "front_shelf", "shelf_se", "shelf_ne"]),  # steps out from behind the top shelf
+    (12.2, 8.3, 1, ["right_north", "right_south"]),  # paces behind the right shelf
 ]
 
 # The robot also needs a pedsim agent, so people avoid it. Its position is then
 # taken from TF (op_mode 1 in config/pedsim.yaml), so this is only where it
 # starts: keep in sync with the robot's pose in world.yaml.
-ROBOT_START = (1.0, 1.0)
+ROBOT_START = (3.0, 3.5)
 
 FREE, OCCUPIED = 254, 0  # map_server convention: dark = occupied
 

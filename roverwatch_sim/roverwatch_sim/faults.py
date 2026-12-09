@@ -4,7 +4,8 @@ the supervisor itself (spec).
 Sits on both input paths:
   Nav2 cmd_vel    --> [faults] --> cmd_vel_request --> supervisor
   robot/scan_raw  --> [faults] --> robot/scan      --> supervisor and Nav2
-With no fault active it passes everything through unchanged.
+With no fault active it passes everything through unchanged (apart from fixing
+Flatland's no-return convention, see on_scan).
 
 Parameter `fault` picks the fault; it only applies while fault/active is true
 (published by the scenario):
@@ -64,6 +65,11 @@ class Faults(Node):
     def on_scan(self, msg):
         if self.active and self.fault == "lidar_dropout":
             return
+        # Flatland reports "nothing within range" as NaN. ROS convention (REP 117)
+        # is +inf for that and NaN for a broken reading, which the supervisor
+        # rightly treats as a sensor fault (SR-06). Fix the convention here,
+        # before anything downstream sees the scan.
+        msg.ranges = [math.inf if math.isnan(r) else r for r in msg.ranges]
         self.scan_pub.publish(msg)  # header stamp kept: a late scan still looks late
 
     def on_truth(self, msg):

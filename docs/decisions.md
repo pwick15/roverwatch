@@ -12,6 +12,8 @@ The choices that shaped roverwatch, and why. Newest last.
 
 **One script generates both simulators' walls.** Flatland needs an image, pedsim needs line segments. Generating both from one description means they can't drift apart.
 
+**A 15 × 12 m room with 7 people.** The first room (8 × 6 m, 4 people) was so small that the spec's 2 m slow-down zone covered most of it, so the supervisor's cost was mostly an artefact of the room. The larger room, about a care-home lounge or a warehouse bay, gives the robot space to travel and keeps encounters frequent. Obstacles sit between the room's diagonals so no walking route runs through one; two shelves hide people who then step out.
+
 **Perfect localisation as the baseline.** Flatland's odometry doesn't drift, so a fixed map-to-odom transform replaces AMCL. This isolates the supervisor's behaviour from localisation error, which is then added on purpose as its own experiment.
 
 ## Supervisor

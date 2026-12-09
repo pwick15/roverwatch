@@ -30,6 +30,11 @@ TOPICS = [
     "/fault/active",
     "/experiment/info",
     "/experiment/events",
+    # For viewing a run in Foxglove: the room, frames and people as cylinders.
+    "/map",
+    "/tf",
+    "/tf_static",
+    "/people_markers",
 ]
 
 

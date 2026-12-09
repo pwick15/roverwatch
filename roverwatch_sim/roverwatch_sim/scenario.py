@@ -24,10 +24,10 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
-# Starts and goals are drawn from these free spots. Each is at least ~0.9 m from
+# Starts and goals are drawn from these free spots. Each is at least ~1 m from
 # every pedsim waypoint (make_world.py): a robot parked on a waypoint stops
 # people reaching it, so they circle the robot and it never gets moving.
-SPOTS = [(1.0, 1.0), (2.5, 4.4), (6.0, 4.4), (5.8, 0.7), (2.2, 3.2), (6.6, 2.6), (4.0, 1.0), (4.9, 4.6)]
+SPOTS = [(3.0, 3.5), (4.0, 10.0), (7.5, 5.0), (12.5, 6.0), (10.0, 2.0), (2.5, 7.5), (5.0, 6.5), (10.5, 10.8)]
 
 
 class Scenario(Node):

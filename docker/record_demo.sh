@@ -18,9 +18,10 @@ ros2 bag record -s mcap -o "/bags/demo_$(date +%Y%m%d_%H%M%S)" \
 bag=$!
 sleep 2
 
-# Across the room past the lap walkers, below the shelf, up the west side, then
-# home. Goals avoid pedsim's waypoints: people circle a robot parked on one.
-for xy in "6.0 4.4" "4.0 1.0" "2.5 4.4" "1.0 1.0"; do
+# Through the middle where the diagonal walkers cross, past the right shelf,
+# round behind the top shelf, then home. Goals avoid pedsim's waypoints:
+# people circle a robot parked on one.
+for xy in "7.5 5.0" "12.5 6.0" "10.5 10.8" "4.0 10.0" "3.0 3.5"; do
     set -- $xy
     echo "goal ($1, $2)"
     ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
