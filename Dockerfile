@@ -95,13 +95,16 @@ RUN apt-get update \
 
 # Last, because it changes most often: editing our code only reruns these lines.
 COPY roverwatch_core src/roverwatch/roverwatch_core
+COPY roverwatch_msgs src/roverwatch/roverwatch_msgs
+COPY roverwatch_ros src/roverwatch/roverwatch_ros
 COPY roverwatch_sim src/roverwatch/roverwatch_sim
 RUN source /opt/ros/humble/setup.bash \
-    && colcon build --packages-select roverwatch_core roverwatch_sim
+    && colcon build --packages-select roverwatch_core roverwatch_msgs roverwatch_ros roverwatch_sim
 
 # Our entrypoint also sources /ws/install, so the packages built above are
 # visible to `ros2` (the base image's entrypoint only sources /opt/ros).
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
 COPY --chmod=755 docker/record_demo.sh /usr/local/bin/record_demo
+COPY --chmod=755 docker/run_experiments.sh /usr/local/bin/run_experiments
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["bash"]

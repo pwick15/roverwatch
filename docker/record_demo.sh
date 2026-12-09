@@ -13,14 +13,14 @@ sleep 20  # Nav2 takes ~10 s to activate all its lifecycle nodes
 ros2 bag record -s mcap -o "/bags/demo_$(date +%Y%m%d_%H%M%S)" \
     /clock /tf /tf_static /map \
     /robot/scan /robot/odom /robot/odometry/ground_truth \
-    /cmd_vel /robot/cmd_vel /plan /local_costmap/costmap \
+    /cmd_vel /robot/cmd_vel /supervisor/status /plan /local_costmap/costmap \
     /pedsim_simulator/simulated_agents /people_markers > /tmp/bag.log 2>&1 &
 bag=$!
 sleep 2
 
-# Across the room past the lap walkers, to the front of the shelf (diagonal
-# walker's route), to the far corner, then home.
-for xy in "6.5 4.5" "3.75 2.3" "1.0 5.0" "1.0 1.0"; do
+# Across the room past the lap walkers, below the shelf, up the west side, then
+# home. Goals avoid pedsim's waypoints: people circle a robot parked on one.
+for xy in "6.0 4.4" "4.0 1.0" "2.5 4.4" "1.0 1.0"; do
     set -- $xy
     echo "goal ($1, $2)"
     ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \

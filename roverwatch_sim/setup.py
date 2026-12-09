@@ -24,7 +24,8 @@ setup(
         "console_scripts": [
             "people_bridge = roverwatch_sim.people_bridge:main",
             "check_people = roverwatch_sim.check_people:main",
-            "cmd_vel_relay = roverwatch_sim.cmd_vel_relay:main",
+            "faults = roverwatch_sim.faults:main",
+            "scenario = roverwatch_sim.scenario:main",
         ]
     },
 )

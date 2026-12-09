@@ -27,12 +27,14 @@ plugins:
     # instantly. Limits are the supervisor's job anyway (SR-03/04).
 
   # Roughly a low-cost 360° LiDAR: 1° steps, 10 Hz, ~1 cm noise.
+  # Publishes scan_raw: the faults node republishes it as scan, so LiDAR
+  # faults reach everything downstream (Nav2 and the supervisor).
   # max stops one step short of +π so the first and last beam don't overlap.
   - type: Laser
     name: laser
     body: base_link
     frame: laser
-    topic: scan
+    topic: scan_raw
     broadcast_tf: true
     origin: [0, 0, 0]
     range: 10.0

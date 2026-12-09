@@ -7,3 +7,6 @@ notes/
 
 # Recorded rosbags (large; regenerate with record_demo)
 bags/
+
+# Experiment rosbags and logs (large; regenerate with run_experiments)
+results/

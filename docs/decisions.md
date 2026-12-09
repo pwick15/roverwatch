@@ -31,3 +31,15 @@ The choices that shaped roverwatch, and why. Newest last.
 **Margins grow with speed.** Each stop line adds the stopping distance `v·t_react + v²/(2·a_brake)`, so a faster robot keeps people further away.
 
 **Stops hold for a recovery time.** After a stop, the cause must stay clear for 1 s before driving resumes, so a flickering fault can't make the robot lurch on and off.
+
+## Experiments
+
+**Faults go into the supervisor's inputs, never the supervisor.** A faults node sits on both input paths: the planner's commands and the LiDAR. The simulator publishes the raw scan and the faults node republishes it, so a LiDAR fault blinds Nav2 and the supervisor alike, as a real sensor failure would.
+
+**"Without supervisor" is the same node with its output switched off.** Commands pass straight through, exactly like a plain relay, but the supervisor still computes and logs what it would have done. Both conditions record the same data.
+
+**The rogue planner breaks the robot spec on purpose.** It drives at the nearest person at 1 m/s, twice the speed limit, because an untrusted planner has no reason to respect limits.
+
+**Seeds outermost, resumable batches.** Each run is one rosbag; re-running skips finished runs, and an interrupted batch still covers every condition.
+
+**Start and goal spots stay clear of pedsim's waypoints.** A robot parked on a waypoint stops people reaching it, so they circle the robot indefinitely. The first test run found this: the supervisor correctly refused to move with people 0.36 m away, for the whole run.
