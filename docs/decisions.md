@@ -45,3 +45,15 @@ The choices that shaped roverwatch, and why. Newest last.
 **Seeds outermost, resumable batches.** Each run is one rosbag; re-running skips finished runs, and an interrupted batch still covers every condition.
 
 **Start and goal spots stay clear of pedsim's waypoints.** A robot parked on a waypoint stops people reaching it, so they circle the robot indefinitely. The first test run found this: the supervisor correctly refused to move with people 0.36 m away, for the whole run.
+
+## Analysis
+
+**Judge by ground truth, never by what the supervisor saw.** Metrics use the simulator's true robot pose and people positions. A supervisor that fooled itself (bad scan, bad pose) would still score badly.
+
+**Count only what the robot did.** A "missed stop" is the robot moving toward a person who is inside 0.5 m. People walking into a stopped robot are excluded: no supervisor can prevent that, and pedsim's people sometimes do it.
+
+**Collisions are the wrong yardstick here.** Simulated people step aside, so even the rogue planner never touched anyone. How close the robot chose to drive is what separates safe from unsafe.
+
+**Check the simulator, not just the robot.** Each run is checked for people the LiDAR couldn't see and for wheel commands applied late. A failing run is left out, and the reason is listed. Two real simulator bugs surfaced this way: Flatland's odometry velocity was in world axes (patched), and lost spawn replies left people invisible (bridge now retries).
+
+**Extraction and plotting are separate.** `analyse.py` needs ROS to read bags and runs in the image; `plots.py` needs only matplotlib and reads the CSV, so figures can be restyled without re-reading 1.4 GB of bags.
