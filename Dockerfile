@@ -44,8 +44,15 @@ RUN apt-get update \
     && rosdep install --from-paths src --ignore-src --rosdistro humble -y \
     && rm -rf /var/lib/apt/lists/*
 
+# Our one change to Flatland: DiffDrive publishes odometry velocity in world
+# axes, so anything reading it (the supervisor's stopping distance, Nav2) saw
+# the wrong forward speed whenever the robot wasn't facing +x. After rosdep, so
+# editing the patch doesn't redo the apt layer.
+COPY docker/patches/flatland-odom-body-frame.patch /tmp/
+RUN git -C src/flatland apply /tmp/flatland-odom-body-frame.patch
+
 # One package at a time, 2 compiler jobs: full parallelism runs out of memory
-# on the 8 GB Mac. Release build; tests off since we don't change Flatland.
+# on the 8 GB Mac. Release build; tests off (we only patch one line of Flatland).
 RUN source /opt/ros/humble/setup.bash \
     && MAKEFLAGS=-j2 colcon build --parallel-workers 1 \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
@@ -87,10 +94,11 @@ RUN source /opt/ros/humble/setup.bash \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
 # ---- Part 3: our own packages --------------------------------------------------
-# MCAP rosbag storage, so recordings open directly in Foxglove. Here rather than
-# Part 1 so adding it didn't force a Flatland/pedsim rebuild.
+# MCAP rosbag storage, so recordings open directly in Foxglove; matplotlib for
+# analysis/plots.py. Here rather than Part 1 so adding them didn't force a
+# Flatland/pedsim rebuild.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ros-humble-rosbag2-storage-mcap \
+    && apt-get install -y --no-install-recommends ros-humble-rosbag2-storage-mcap python3-matplotlib \
     && rm -rf /var/lib/apt/lists/*
 
 # Last, because it changes most often: editing our code only reruns these lines.

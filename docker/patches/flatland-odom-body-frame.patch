@@ -1,0 +1,18 @@
+diff --git a/flatland_plugins/src/diff_drive.cpp b/flatland_plugins/src/diff_drive.cpp
+index d390bd1..75180b7 100644
+--- a/flatland_plugins/src/diff_drive.cpp
++++ b/flatland_plugins/src/diff_drive.cpp
+@@ -189,8 +189,11 @@ void DiffDrive::BeforePhysicsStep(const Timekeeper & timekeeper)
+     q.setRPY(0, 0, angle);
+ 
+     ground_truth_msg_.pose.pose.orientation = tf2::toMsg(q);
+-    ground_truth_msg_.twist.twist.linear.x = linear_vel_local.x;
+-    ground_truth_msg_.twist.twist.linear.y = linear_vel_local.y;
++    // roverwatch: odometry twist belongs in the body frame (REP 105), but
++    // linear_vel_local is in world axes despite its name. Rotate it.
++    b2Vec2 linear_vel_body = b2body->GetLocalVector(linear_vel_local);
++    ground_truth_msg_.twist.twist.linear.x = linear_vel_body.x;
++    ground_truth_msg_.twist.twist.linear.y = linear_vel_body.y;
+     ground_truth_msg_.twist.twist.linear.z = 0;
+     ground_truth_msg_.twist.twist.angular.x = 0;
+     ground_truth_msg_.twist.twist.angular.y = 0;

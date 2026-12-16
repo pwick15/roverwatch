@@ -10,6 +10,8 @@ The other direction (people reacting to the robot) needs no code here: pedsim
 reads the robot's position from TF itself.
 """
 
+import time
+
 import rclpy
 from flatland_msgs.srv import MoveModel, SpawnModel
 from geometry_msgs.msg import Pose2D
@@ -17,6 +19,13 @@ from pedsim_msgs.msg import AgentStates
 from rclpy.node import Node
 from rclpy.duration import Duration
 from visualization_msgs.msg import Marker, MarkerArray
+
+
+# Re-request a spawn that hasn't been answered after this long (s). At startup
+# Flatland can answer before it has discovered the bridge's reply channel, and
+# DDS drops the reply: the person exists in Flatland but the bridge never hears
+# so, and without a retry would never move them (an invisible person).
+SPAWN_RETRY = 1.0
 
 
 class PeopleBridge(Node):
@@ -29,7 +38,7 @@ class PeopleBridge(Node):
         self.spawn_client = self.create_client(SpawnModel, "spawn_model")
         self.move_client = self.create_client(MoveModel, "move_model")
         self.spawned = set()  # names Flatland has confirmed
-        self.spawning = set()  # spawn requested, not yet confirmed
+        self.spawn_sent = {}  # name -> when a spawn was last requested, not yet confirmed
 
         self.marker_pub = self.create_publisher(MarkerArray, "people_markers", 10)
         self.create_subscription(AgentStates, "pedsim_simulator/simulated_agents", self.on_agents, 10)
@@ -46,25 +55,26 @@ class PeopleBridge(Node):
             if name in self.spawned:
                 # Fire and forget: at 25 Hz a lost move is corrected 40 ms later.
                 self.move_client.call_async(MoveModel.Request(name=name, pose=pose))
-            elif name not in self.spawning:
+            elif time.monotonic() - self.spawn_sent.get(name, float("-inf")) >= SPAWN_RETRY:
                 self.spawn(name, pose)
 
             markers.markers.append(self.person_marker(agent, msg.header.frame_id))
         self.marker_pub.publish(markers)
 
     def spawn(self, name: str, pose: Pose2D):
-        self.spawning.add(name)
+        self.spawn_sent[name] = time.monotonic()
         request = SpawnModel.Request(yaml_path=self.person_model, name=name, ns=name, pose=pose)
         future = self.spawn_client.call_async(request)
 
         def done(f):
-            self.spawning.discard(name)
             result = f.result()
-            if result is not None and result.success:
+            # "already exists": an earlier request worked but its answer was lost.
+            if result is not None and (result.success or "already exists" in result.message):
                 self.spawned.add(name)
+                self.spawn_sent.pop(name, None)
                 self.get_logger().info(f"spawned {name}")
             else:
-                # Left out of both sets, so the next update retries.
+                self.spawn_sent.pop(name, None)  # retry on the next update
                 self.get_logger().warn(f"spawning {name} failed: {result.message if result else f.exception()}")
 
         future.add_done_callback(done)
