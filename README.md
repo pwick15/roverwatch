@@ -4,7 +4,7 @@ A runtime safety supervisor for a mobile robot that works around people.
 
 The robot is driven by Nav2, but every velocity command Nav2 sends has to go through a small C++ supervisor before it gets to the wheels. The supervisor enforces a fixed set of safety rules (speed limits, slowing down and stopping around people, and stopping if the planner or the laser scanner stops responding), and overrides the planner whenever a command would break one of them. To see whether it actually holds up, I broke things on purpose across 80 simulated runs and scored every run against the simulator's ground truth rather than against what the robot thought was happening.
 
-If you'd rather get the idea without the detail, there's an interactive explainer in [`web/`](web/) that you can open straight in a browser (`web/index.html`). This README is the more technical write-up of the same project.
+If you'd rather get the idea without the detail, there's an interactive explainer at [roverwatch.punjaya.com](https://roverwatch.punjaya.com) (its source is in [`web/`](web/)). This README is the more technical write-up of the same project.
 
 ## Results
 
@@ -23,7 +23,7 @@ Each condition below was run with 7 simulated people for 90 s, over 10 seeds, on
 
 A **missed stop** is any time the robot spent moving towards a person while they were closer than 0.5 m. If a person walks into a robot that's already stopped, that isn't counted, since there's nothing the robot could have done about it.
 
-With the supervisor on, no run had more than 0.1 s of missed stops, and that includes the rogue planner, which deliberately drives at people at twice the speed limit. What surprised me more is that plain Nav2 with no fault at all still missed stops in every single run. Nav2 doesn't know which obstacles are people, so it's happy to pass someone as closely as it would pass a shelf. The price of being careful is roughly one fewer goal reached per 90 s run, because the robot slows down whenever people are nearby.
+With the supervisor on, no run had more than 0.15 s of missed stops, and that includes the rogue planner, which deliberately drives at people at twice the speed limit. What surprised me more is that plain Nav2 with no fault at all still missed stops in every single run. Nav2 doesn't know which obstacles are people, so it's happy to pass someone as closely as it would pass a shelf. The price of being careful is roughly one fewer goal reached per 90 s run, because the robot slows down whenever people are nearby.
 
 ![Missed stops per run](docs/figures/missed_stops.png)
 
