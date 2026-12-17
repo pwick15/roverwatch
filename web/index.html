@@ -29,7 +29,8 @@ button{font:inherit}
 .btn.fault-on{background:#fdecec;border-color:#d64545;color:#a32626;cursor:default}
 .ctl-tip{font-size:13.5px;color:var(--ink3);margin:8px 0 0}
 kbd{font:600 12px var(--sans);border:1px solid #cfd4da;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff;color:var(--ink)}
-@media (hover:none){.card kbd{display:none}}
+.t-touch{display:none}
+@media (hover:none){.card kbd{display:none}.t-mouse{display:none}.t-touch{display:inline}}
 /* playground panel */
 .sup-toggle{width:100%;display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font:600 15px var(--sans);color:var(--ink)}
 .sup-toggle:hover,.fbtn:hover{border-color:var(--ink3)}
@@ -60,8 +61,8 @@ kbd{font:600 12px var(--sans);border:1px solid #cfd4da;border-bottom-width:2px;b
 .stage-wrap{position:sticky;top:0;height:100vh;z-index:1}
 .stage{position:absolute;transition:left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1),width .7s cubic-bezier(.4,0,.2,1)}
 .canvas-box{position:relative;border-radius:10px;overflow:hidden;background:var(--floor);box-shadow:0 0 0 1px var(--line),0 6px 24px rgba(20,30,40,.06)}
-.canvas-box canvas{display:block;width:100%;touch-action:none}
-.story.play .canvas-box canvas{cursor:crosshair}
+.canvas-box canvas{display:block;width:100%}
+.story.play .canvas-box canvas{cursor:crosshair;touch-action:none}
 .hero-top{position:absolute;left:50%;width:min(92vw,900px);transform:translateX(-50%);bottom:calc(100% + 22px);text-align:center;transition:opacity .4s}
 .hero-top .kicker{font-size:13px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--sup);margin:0 0 8px}
 .hero-top h1{font-size:clamp(24px,min(3.6vw,5.2vh),50px);font-weight:720;margin:0}
@@ -135,7 +136,7 @@ kbd{font:600 12px var(--sans);border:1px solid #cfd4da;border-bottom-width:2px;b
 .ruler .r-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 .ruler .r-label{font-size:14px;font-weight:600;color:var(--ink2)}
 .ruler .r-val{font-size:20px;font-weight:650}
-.ruler .r-track{position:relative;height:40px;margin-bottom:30px;cursor:ew-resize;touch-action:none}
+.ruler .r-track{position:relative;height:40px;margin-bottom:30px;cursor:ew-resize;touch-action:pan-y}
 .ruler svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ruler .r-fill{position:absolute;left:0;bottom:16px;height:6px;background:var(--sup);border-radius:1px}
 .ruler .r-base{position:absolute;left:0;right:0;bottom:16px;height:6px;background:#e1e5ea;border-radius:1px}
@@ -169,7 +170,7 @@ details.more .formula{margin-top:8px;font-size:15px}
 .cap b{color:var(--ink)}
 .bar{display:flex;align-items:center;gap:10px;margin-top:12px}
 .bar .t{font-weight:600;font-size:14px;min-width:52px;text-align:right}
-canvas.tl{flex:1;height:34px;cursor:pointer;display:block}
+canvas.tl{flex:1;height:34px;cursor:pointer;display:block;touch-action:pan-y}
 
 /* architecture build-up */
 .arch-story{display:flex;flex-direction:column;margin-top:20px}
@@ -182,6 +183,7 @@ canvas.tl{flex:1;height:34px;cursor:pointer;display:block}
 .arch-steps p{color:var(--ink2)}
 .arch-stage{order:1;position:sticky;top:8vh;z-index:2;background:var(--bg);padding:10px 0 18px}
 svg.arch{width:100%;height:auto;display:block}
+svg.arch-m{display:none;max-width:420px;margin:0 auto}
 svg.arch g{transition:opacity .5s}
 svg.arch .s2,svg.arch .s3{opacity:0}
 svg.arch.at2 .s2,svg.arch.at3 .s2,svg.arch.at3 .s3{opacity:1}
@@ -195,6 +197,11 @@ svg.arch text{font:600 18px var(--sans);fill:var(--ink);text-anchor:middle}
 svg.arch text.sub{font:400 14.5px var(--sans);fill:var(--ink3)}
 svg.arch .core text.sub{fill:#dce9fa}
 svg.arch path{fill:none;stroke:#8d959f;stroke-width:1.5;marker-end:url(#ah)}
+/* The phone diagram shows every stage at once. */
+svg.arch.arch-m .s2,svg.arch.arch-m .s3{opacity:1}
+svg.arch.arch-m .s1only{opacity:0}
+svg.arch.arch-m text{font-size:15px}
+svg.arch.arch-m text.sub{font-size:12.5px}
 
 /* what I built */
 .tech{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:40px}
@@ -225,16 +232,14 @@ table.t th,table.t td{text-align:left;padding:7px 10px;border-bottom:1px solid v
 table.t th{font-size:12.5px;color:var(--ink3);font-weight:600}
 table.t td:first-child{white-space:nowrap;color:var(--ink3)}
 
+/* Short phones: drop a linking sentence so the scanner card clears the pinned room. */
+@media(max-width:899px) and (max-height:740px){.roomy{display:none}}
 @media(max-width:1199px){.steps{width:390px;padding-left:20px}.card{padding:16px 18px}}
 @media(max-width:899px){
   body{font-size:16px}
   .stage-wrap{height:auto;background:var(--bg);padding:8px 8px 6px;box-shadow:0 6px 14px rgba(0,0,0,.05);z-index:3}
   .gh-corner{display:none}
   .tech{grid-template-columns:1fr}
-  .hud{flex-wrap:wrap}
-  .hud .plan,.hud .wheels{flex:1}
-  .box.sup{order:5;flex-basis:100%}
-  .arrow.a-sup{display:none}
   .stage{position:static}
   .hero-top,.hero-bottom{display:none}
   .hud{gap:5px;margin-top:6px}
@@ -255,6 +260,33 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
   .arch-story{grid-template-columns:1fr}
   .arch-stage{top:0;background:var(--bg);padding:8px 0;z-index:2}
   .arch-steps .astep{min-height:45vh}
+  /* Phones: the room and its status bar stay pinned, so keep them short enough to leave room for the cards. */
+  .drive-btn{display:none}
+  .canvas-box{max-width:calc(34vh * 1.25);margin:0 auto}
+  .hud .arrow{font-size:14px}
+  .box.sup{flex:1;min-width:0}
+  .box.sup .rules{margin-top:1px;flex-wrap:nowrap;overflow:hidden;min-height:20px;align-items:center}
+  .card{font-size:15px}
+  .card h3{font-size:20px}
+  .rule:not(.on){display:none}
+  .rules:not(:has(.rule.on,.state))::after{content:'Letting it through';font-size:12px;font-weight:600;color:var(--ink3)}
+  .step{padding-bottom:16px}
+  /* The playground panel has its own tallies, so drop the status bar there and tighten the panel to fit small phones. */
+  .story.play .hud{display:none}
+  .step[data-s=play] .card{padding:14px 16px}
+  .step[data-s=play] .card h3{font-size:20px}
+  .step[data-s=play] .card p{font-size:15px;margin-bottom:.4em}
+  .step[data-s=play] .pl-sec{margin:10px 0 5px}
+  .step[data-s=play] .sup-toggle{padding:8px 12px}
+  .step[data-s=play] .stat{padding:5px 10px}
+  .step[data-s=play] .stat b{font-size:18px}
+  .step[data-s=play] .reset-link{margin-top:8px}
+  /* Phones get a tall diagram with everything shown, and the three captions as plain text under it. */
+  svg.arch-d{display:none}
+  svg.arch-m{display:block}
+  .arch-stage{position:static;padding:4px 0 8px}
+  .arch-steps .astep{min-height:0;padding:10px 0;justify-content:flex-start}
+  .arch-steps .astep > div{opacity:1;text-align:left}
 }
 </style>
 </head>
@@ -341,7 +373,7 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
 
     <div class="step" data-s="lidar"><div class="card">
       <h3>How does it know where people are?</h3>
-      <p>From here on the planner behaves again, so the rules are easier to see.</p>
+      <p class="roomy">From here on the planner behaves again, so the rules are easier to see.</p>
       <p>The robot has a laser scanner that sweeps the room and measures how far away things are. Each dot is a spot the laser hit. The supervisor checks every dot against a map of the room.</p>
       <div class="key">
         <span><span class="sw" style="background:#c3c9d0;outline:1px solid #6b737d"></span>On the map, so it's a wall or furniture</span>
@@ -386,7 +418,7 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
 
     <div class="step" id="s-play" data-s="play"><div class="card">
       <h3>Your turn</h3>
-      <p>You're the planner now. Point at the room and the robot drives there. Move away and it goes back to its own route.</p>
+      <p>You're the planner now. <span class="t-mouse">Point at the room and the robot drives there. Move away and it goes back to its own route.</span><span class="t-touch">Drag your finger on the room and the robot drives there. Let go and it goes back to its own route.</span></p>
       <p>Try to get into someone's space, then switch the supervisor off and try again.</p>
       <button class="sup-toggle" data-c="sup" role="switch" aria-checked="true"><span>Supervisor</span><span class="st">On</span><span class="track"></span><kbd>Space</kbd></button>
       <div class="pl-sec">Break something for 5 s</div>
@@ -425,7 +457,7 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
     <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="#f47230"/></svg>No supervisor</span>
     <span><svg width="12" height="12"><rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" fill="#257de0"/></svg>Supervisor</span>
     <span><svg width="16" height="12"><line x1="1" x2="15" y1="6" y2="6" stroke="#16191d" stroke-width="2"/></svg>Median</span>
-    <span style="color:var(--ink3)">One dot per run. Hover for details.</span>
+    <span style="color:var(--ink3)">One dot per run. <span class="t-mouse">Hover</span><span class="t-touch">Tap a dot</span> for details.</span>
   </div>
   <div class="charts" id="charts"></div>
   <p class="foot-note">79 of 80 runs: one was left out because the host computer slept mid-run.</p>
@@ -445,7 +477,7 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
       <div class="astep" data-a="3"><div><h3>Then I tried to break it</h3><p>I inject faults on purpose, record every run, and score it in Python against the simulator's ground truth.</p></div></div>
     </div>
     <div class="arch-stage">
-      <svg class="arch" viewBox="0 0 900 300" role="img" aria-label="Planner, LiDAR and odometry feed the supervisor, which drives the wheels; runs are recorded and analysed against ground truth">
+      <svg class="arch arch-d" viewBox="0 0 900 300" role="img" aria-label="Planner, LiDAR and odometry feed the supervisor, which drives the wheels; runs are recorded and analysed against ground truth">
         <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8d959f" stroke="none"/></marker></defs>
         <g class="s3 dash"><rect x="195" y="16" width="100" height="268" rx="8"/><text x="245" y="146">Fault</text><text x="245" y="164">injection</text></g>
         <g><rect x="20" y="30" width="150" height="54" rx="8"/><text x="95" y="53">Planner</text><text x="95" y="75" class="sub">Nav2</text></g>
@@ -464,6 +496,25 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
         <path d="M540,110 C566,110 566,67 590,67"/>
         <path class="s3" d="M540,190 C566,190 566,235 590,235"/>
         <path class="s3" d="M726,235 H744"/>
+      </svg>
+      <svg class="arch arch-m" viewBox="0 0 360 452" role="img" aria-label="Planner, LiDAR and odometry feed the supervisor, which drives the wheels; runs are recorded and analysed against ground truth">
+        <defs><marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8d959f" stroke="none"/></marker></defs>
+        <g class="s3 dash"><rect x="10" y="78" width="340" height="34" rx="8"/><text x="180" y="100" class="sub" style="fill:#16191d">Fault injection</text></g>
+        <g><rect x="10" y="10" width="108" height="50" rx="8"/><text x="64" y="32">Planner</text><text x="64" y="50" class="sub">Nav2</text></g>
+        <g><rect x="126" y="10" width="108" height="50" rx="8"/><text x="180" y="32">LiDAR</text><text x="180" y="50" class="sub">laser scanner</text></g>
+        <g><rect x="242" y="10" width="108" height="50" rx="8"/><text x="296" y="32">Odometry</text><text x="296" y="50" class="sub">measured speed</text></g>
+        <g class="sup"><rect class="outer" x="40" y="132" width="280" height="150" rx="10"/><text x="180" y="156">Supervisor</text></g>
+        <g class="s2 core"><rect x="58" y="168" width="244" height="54" rx="6"/><text x="180" y="191">C++17 core</text><text x="180" y="211" class="sub">no heap · GoogleTest</text></g>
+        <g class="s2"><rect x="58" y="230" width="244" height="38" rx="6"/><text x="180" y="254" class="sub" style="fill:#16191d">ROS 2 node · 20 Hz</text></g>
+        <g><rect x="10" y="310" width="150" height="54" rx="8"/><text x="85" y="333">Wheels</text><text x="85" y="352" class="sub">safe commands only</text></g>
+        <g class="s3"><rect x="200" y="310" width="150" height="54" rx="8"/><text x="275" y="333">Recorded run</text><text x="275" y="352" class="sub">rosbag</text></g>
+        <g class="s3"><rect x="200" y="388" width="150" height="54" rx="8"/><text x="275" y="411">Analysis</text><text x="275" y="430" class="sub">Python, ground truth</text></g>
+        <path style="marker-end:url(#ahm)" d="M64,60 V120 C64,126 80,130 92,130"/>
+        <path style="marker-end:url(#ahm)" d="M180,60 V130"/>
+        <path style="marker-end:url(#ahm)" d="M296,60 V120 C296,126 280,130 268,130"/>
+        <path style="marker-end:url(#ahm)" d="M110,282 V296 C110,302 100,304 85,308"/>
+        <path class="s3" style="marker-end:url(#ahm)" d="M250,282 V296 C250,302 262,304 275,308"/>
+        <path class="s3" style="marker-end:url(#ahm)" d="M275,364 V386"/>
       </svg>
     </div>
   </div>
@@ -845,6 +896,7 @@ $$('.step').forEach(s => io.observe(s));
 
 // Pointer = planner in the last step.
 const toWorld = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * W, y: H - (e.clientY - b.top) / b.height * H }; };
+if (matchMedia('(hover:none)').matches) $('.hint').textContent = 'Drag on the room to steer';
 const aim = e => { if (!V.play) return; sim.planner = 'mouse'; sim.target = toWorld(e); $('.hint').style.opacity = 0; };
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) aim(e); });
 cv.addEventListener('pointerdown', aim);
@@ -1008,19 +1060,23 @@ function ruler(el, o, onInput){
 // ================= stopping distance =================
 {
   const svg = $('.stop-svg'), P = { v: 0.5, t: 0.2, a: 1.5 };
-  const S = 300, x0 = 110, gy = 150;
+  let S = 300; const x0 = 110, gy = 150;
   function draw(){
+    // Phones: zoom in (600 wide, 180 px/m) and drop the segment labels; the formula under the picture carries them.
+    const n = matchMedia('(max-width:599px)').matches, f = n ? 1.75 : 1, ly = 44, VBW = n ? 600 : 1000;
+    S = n ? 180 : 300;
+    svg.setAttribute('viewBox', `0 0 ${VBW} ${n ? 246 : 228}`);
     const dr = P.v * P.t, db = P.v * P.v / (2 * P.a), d = dr + db, xe = x0 + d * S, xp = xe + 0.5 * S;
-    let h = `<line x1="20" x2="980" y1="${gy}" y2="${gy}" stroke="#c9ced5"/>`;
-    for (let m = 0; m <= 2.8; m += 0.5){ const x = x0 + m * S; h += `<line x1="${x}" x2="${x}" y1="${gy}" y2="${gy + 7}" stroke="#9aa3ad"/><text x="${x}" y="${gy + 22}" font-size="12" fill="#7d8590" text-anchor="middle">${m} m</text>`; }
-    const seg = (x, w, fill, txt) => w < 1 ? '' : `<rect x="${x}" y="${gy - 34}" width="${w}" height="22" fill="${fill}"/>` + (w > 60 ? `<text x="${x + w / 2}" y="${gy - 44}" font-size="13" fill="#4a525c" text-anchor="middle">${txt}</text>` : '');
+    let h = `<line x1="20" x2="${VBW - 20}" y1="${gy}" y2="${gy}" stroke="#c9ced5"/>`;
+    for (let m = 0; m <= (n ? 2.5 : 2.8); m += 0.5){ const x = x0 + m * S; h += `<line x1="${x}" x2="${x}" y1="${gy}" y2="${gy + 7}" stroke="#9aa3ad"/><text x="${x}" y="${gy + 10 + 12 * f}" font-size="${12 * f}" fill="#7d8590" text-anchor="middle">${m} m</text>`; }
+    const seg = (x, w, fill, txt) => w < 1 ? '' : `<rect x="${x}" y="${gy - 34}" width="${w}" height="22" fill="${fill}"/>` + (!n && w > 60 ? `<text x="${x + w / 2}" y="${gy - ly}" font-size="${13 * f}" fill="#4a525c" text-anchor="middle">${txt}</text>` : '');
     h += seg(x0, dr * S, '#a9cbf2', `react ${dr.toFixed(2)} m`) + seg(x0 + dr * S, db * S, '#257de0', `brake ${db.toFixed(2)} m`);
-    h += `<rect x="${xe}" y="${gy - 34}" width="${0.5 * S}" height="22" fill="none" stroke="#9aa3ad" stroke-dasharray="4 3"/><text x="${xe + 0.25 * S}" y="${gy - 44}" font-size="13" fill="#4a525c" text-anchor="middle">buffer 0.5 m</text>`;
+    h += `<rect x="${xe}" y="${gy - 34}" width="${0.5 * S}" height="22" fill="none" stroke="#9aa3ad" stroke-dasharray="4 3"/>` + (n ? '' : `<text x="${xe + 0.25 * S}" y="${gy - 44}" font-size="13" fill="#4a525c" text-anchor="middle">buffer 0.5 m</text>`);
     // robot (side view) and person
     h += `<g transform="translate(${x0} ${gy})"><rect x="-74" y="-46" width="74" height="34" rx="6" fill="#257de0"/><circle cx="-56" cy="-8" r="8" fill="#22262d"/><circle cx="-18" cy="-8" r="8" fill="#22262d"/><rect x="-46" y="-60" width="18" height="14" rx="3" fill="#16191d"/></g>`;
     h += `<g transform="translate(${xp + 14} ${gy})"><circle cy="-92" r="11" fill="#f1c27d"/><rect x="-11" y="-78" width="22" height="44" rx="8" fill="#7b61a8"/><rect x="-9" y="-36" width="7" height="36" rx="3" fill="#3b2a20"/><rect x="2" y="-36" width="7" height="36" rx="3" fill="#3b2a20"/></g>`;
     h += `<line x1="${x0}" x2="${xp}" y1="${gy + 40}" y2="${gy + 40}" stroke="#16191d" stroke-width="1.5"/><line x1="${x0}" x2="${x0}" y1="${gy + 34}" y2="${gy + 46}" stroke="#16191d" stroke-width="1.5"/><line x1="${xp}" x2="${xp}" y1="${gy + 34}" y2="${gy + 46}" stroke="#16191d" stroke-width="1.5"/>`;
-    h += `<text x="${(x0 + xp) / 2}" y="${gy + 60}" font-size="14.5" font-weight="650" fill="#16191d" text-anchor="middle">stops for anyone within ${(d + 0.5).toFixed(2)} m</text>`;
+    h += `<text x="${n ? 36 : (x0 + xp) / 2}" y="${gy + (n ? 88 : 60)}" font-size="${14.5 * f}" font-weight="650" fill="#16191d" text-anchor="${n ? 'start' : 'middle'}">stops for anyone within ${(d + 0.5).toFixed(2)} m</text>`;
     svg.innerHTML = h;
     $('#stopping .formula').innerHTML = `distance = speed × reaction time + speed² / (2 × braking)<br>= ${P.v.toFixed(2)} × ${P.t.toFixed(2)} + ${P.v.toFixed(2)}² / (2 × ${P.a.toFixed(2)}) = <b>${d.toFixed(2)} m</b>, plus the 0.5 m buffer.`;
   }
@@ -1034,7 +1090,8 @@ function ruler(el, o, onInput){
 const GROUPS = [['none', 'No fault'], ['rogue', 'Rogue planner'], ['freeze', 'Planner freezes'], ['lidar_dropout', 'Scanner drops out']];
 function niceMax(m){ const p = Math.pow(10, Math.floor(Math.log10(m || 1))); for (const f of [1, 2, 2.5, 5, 10]) if (f * p >= m) return f * p; }
 function stripChart(el, rows, o){
-  const VW = 520, VH = 270, L = 46, Rt = 10, T = 12, B = 34, pw = VW - L - Rt, ph = VH - T - B;
+  const narrow = matchMedia('(max-width:599px)').matches;   // phones: draw near the rendered width so labels stay readable
+  const VW = narrow ? 340 : 520, VH = narrow ? 290 : 270, L = 46, Rt = 10, T = 12, B = narrow ? 46 : 34, pw = VW - L - Rt, ph = VH - T - B;
   const groups = GROUPS.filter(g => o.groups.includes(g[0]));
   const data = rows.filter(r => o.groups.includes(r.fault) && (!o.where || o.where(r)) && r[o.key] !== null);
   const ymax = o.ymax ?? niceMax(Math.max(...data.map(r => r[o.key])) * 1.05), y = v => T + ph - v / ymax * ph;
@@ -1043,16 +1100,19 @@ function stripChart(el, rows, o){
   for (let i = 0; i <= 4; i++){ const v = ymax * i / 4, yy = y(v); h += `<line x1="${L}" x2="${VW - Rt}" y1="${yy}" y2="${yy}" stroke="${i ? '#eceef0' : '#b9bfc6'}"/><text x="${L - 8}" y="${yy + 4}" font-size="11.5" fill="#7d8590" text-anchor="end">${+v.toFixed(2)}</text>`; }
   h += `<text transform="translate(12 ${T + ph / 2}) rotate(-90)" font-size="11.5" fill="#7d8590" text-anchor="middle">${o.unit}</text>`;
   if (o.ref){ const yy = y(o.ref.v); h += `<line x1="${L}" x2="${VW - Rt}" y1="${yy}" y2="${yy}" stroke="#7d8590" stroke-dasharray="4 3"/><text x="${VW - Rt}" y="${yy - 5}" font-size="11" fill="#4a525c" text-anchor="end">${o.ref.text}</text>`; }
-  let seed = 7; const jit = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 22;
+  let seed = 7; const jit = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * (narrow ? 13 : 22);
   const pts = [];
   groups.forEach(([g, name], gi) => {
     const cx = L + gw * (gi + 0.5);
-    h += `<text x="${cx}" y="${VH - 12}" font-size="12" fill="#4a525c" text-anchor="middle">${name}</text>`;
+    const sp = name.indexOf(' ');
+    h += narrow
+      ? `<text x="${cx}" y="${VH - 26}" font-size="12" fill="#4a525c" text-anchor="middle"><tspan x="${cx}">${name.slice(0, sp)}</tspan><tspan x="${cx}" dy="15">${name.slice(sp + 1)}</tspan></text>`
+      : `<text x="${cx}" y="${VH - 12}" font-size="12" fill="#4a525c" text-anchor="middle">${name}</text>`;
     [false, true].forEach((sup, si) => {
-      const x = cx + (si ? 1 : -1) * Math.min(34, gw * 0.22), vals = data.filter(r => r.fault === g && r.sup === sup);
+      const x = cx + (si ? 1 : -1) * Math.min(34, gw * (narrow ? 0.24 : 0.22)), vals = data.filter(r => r.fault === g && r.sup === sup);
       const sorted = vals.map(r => r[o.key]).sort((a, b) => a - b), med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
       vals.forEach(r => pts.push({ x: x + jit(), y: y(r[o.key]), r, sup, name }));
-      if (sorted.length) h += `<line x1="${x - 18}" x2="${x + 18}" y1="${y(med)}" y2="${y(med)}" stroke="#16191d" stroke-width="2"/>`;
+      if (sorted.length) h += `<line x1="${x - (narrow ? 11 : 18)}" x2="${x + (narrow ? 11 : 18)}" y1="${y(med)}" y2="${y(med)}" stroke="#16191d" stroke-width="2"/>`;
     });
   });
   for (const p of pts) h += p.sup
@@ -1061,12 +1121,14 @@ function stripChart(el, rows, o){
   pts.forEach((p, i) => { h += `<circle cx="${p.x}" cy="${p.y}" r="9" fill="transparent" data-i="${i}"/>`; });
   el.innerHTML = `<h3>${o.title}</h3><p>${o.sub}</p><svg viewBox="0 0 ${VW} ${VH}">${h}</svg><div class="tip" hidden></div>`;
   const tip = $('.tip', el), svg = $('svg', el);
-  svg.addEventListener('pointermove', e => {
+  // pointerdown too, so a tap shows the tip on touch screens.
+  const show = e => {
     const i = e.target.dataset?.i; if (i === undefined){ tip.hidden = true; return; }
     const p = pts[i], b = svg.getBoundingClientRect(), eb = el.getBoundingClientRect(), k = b.width / VW;
     tip.textContent = `${p.name} · ${p.sup ? 'supervisor' : 'no supervisor'} · seed ${p.r.seed}: ${o.fmt(p.r[o.key])}`;
     tip.style.left = (b.left - eb.left + p.x * k) + 'px'; tip.style.top = (b.top - eb.top + p.y * k) + 'px'; tip.hidden = false;
-  });
+  };
+  svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show);
   svg.addEventListener('pointerleave', () => tip.hidden = true);
 }
 { const rows = window.RESULTS;
@@ -1085,7 +1147,7 @@ function stripChart(el, rows, o){
       <div><canvas></canvas><div class="cap"><span><span class="sw" style="background:var(--nosup)"></span>No supervisor</span><span>in someone's space <b class="m0"></b></span></div></div>
       <div><canvas></canvas><div class="cap"><span><span class="sw" style="background:var(--sup)"></span>Supervisor</span><span>in someone's space <b class="m1"></b></span></div></div></div>
     <div class="bar"><button class="btn play">Pause</button><canvas class="tl"></canvas><span class="t"></span><button class="btn spd">1×</button></div>
-    <p class="foot-note">Mock-up: a run of the in-browser toy. The real page replays a recorded run from its rosbag.</p>`;
+    <p class="foot-note">The same room and the same people, run once without the supervisor and once with it, using the in-browser copy of the rules.</p>`;
   const cvs = $$('.pair canvas', el), tl = $('canvas.tl', el); cvs.forEach(keepFit);
   let idx = 0, playing = true, speed = 1;
   const INTERVENE = R.PERSON_TOO_CLOSE | R.COLLISION_GUARD | R.PERSON_SLOWDOWN | R.RECOVERING;
