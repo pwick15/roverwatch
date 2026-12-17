@@ -3,9 +3,8 @@
   <name>roverwatch_sim</name>
   <version>0.1.0</version>
   <description>Simulation glue for roverwatch: room world, launch files, pedsim-to-Flatland bridge.</description>
-  <!-- TODO: fill in maintainer email and pick a licence before publishing -->
-  <maintainer email="todo@example.com">Punjaya</maintainer>
-  <license>TODO</license>
+  <maintainer email="punjayawick@gmail.com">Punjaya Wickramasinghe</maintainer>
+  <license>MIT</license>
 
   <!-- Runtime only: this package is Python, nothing to compile against. -->
   <exec_depend>rclpy</exec_depend>

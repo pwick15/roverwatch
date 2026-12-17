@@ -3,8 +3,8 @@
   <name>roverwatch_ros</name>
   <version>0.1.0</version>
   <description>Thin ROS 2 node around roverwatch_core: the safety supervisor between planner and wheels.</description>
-  <maintainer email="todo@example.com">Punjaya</maintainer>
-  <license>TODO</license>
+  <maintainer email="punjayawick@gmail.com">Punjaya Wickramasinghe</maintainer>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>roverwatch_core</depend>
