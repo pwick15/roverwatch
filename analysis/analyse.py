@@ -18,6 +18,7 @@ import csv
 import json
 import math
 import os
+import re
 import sys
 from multiprocessing import Pool
 
@@ -45,6 +46,9 @@ STOP_TOLERANCE = 0.25  # m, slack for scan age and timing when checking a stop w
 # breaks the experiment's assumptions, not the supervisor.
 COMMAND_LAG = 0.25
 MAX_LAGGED = 0.05
+# pedsim moves people on the wall clock, so a run below this real-time factor
+# (sim s per wall s) gives people more time per robot second than the run intended.
+MIN_RTF = 0.8
 
 REASONS = ["PLANNER_TIMEOUT", "SCAN_STALE", "SCAN_INVALID", "COLLISION_GUARD", "PERSON_TOO_CLOSE",
            "PERSON_SLOWDOWN", "SPEED_LIMIT", "ACCEL_LIMIT", "RECOVERING"]  # bit order of roverwatch::Reason
@@ -173,6 +177,11 @@ def people_spawned(path):
 def analyse(path):
     info, events, clock, gt, people, status, grid, cmd = read_bag(path)
     run = os.path.basename(path)
+    if info is None:
+        # The scenario publishes info once Nav2 is up; without it the experiment never began.
+        fault, sup, seed = re.fullmatch(r"(.+)_sup-(true|false)_seed-(\d+)", run).groups()
+        return {"run": run, "fault": fault, "supervisor": sup == "true", "seed": int(seed),
+                "valid": False, "invalid_reason": "never started (Nav2 didn't come up)", "rtf": math.nan}
     t0, duration = info["t0"], info["duration"]
     clock_recv, clock_sim = clock[:, 0], clock[:, 1]
 
@@ -222,6 +231,8 @@ def analyse(path):
         problems.append(f"only {spawned} of {len(ids)} people visible to the LiDAR")
     if lag > MAX_LAGGED:
         problems.append(f"wheel commands applied late in {lag:.0%} of samples")
+    if rtf < MIN_RTF:
+        problems.append(f"ran at {rtf:.2f}x real time, so people moved too fast for the robot")
 
     row = {
         "run": run, "fault": info["fault"], "supervisor": info["supervisor"], "seed": info["seed"],
@@ -308,8 +319,6 @@ def main():
         for r in rows:
             writer.writerow({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()})
     print(f"{len(rows)} runs -> {out}")
-    slow = [r["run"] for r in rows if r["rtf"] < 0.8]
-    print("runs below 0.8x real time (people effectively faster):", slow or "none")
     for r in rows:
         if not r["valid"]:
             print(f"invalid: {r['run']}: {r['invalid_reason']}")

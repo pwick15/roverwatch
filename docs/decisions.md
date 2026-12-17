@@ -44,6 +44,8 @@ The choices that shaped roverwatch, and why. Newest last.
 
 **Seeds outermost, resumable batches.** Each run is one rosbag; re-running skips finished runs, and an interrupted batch still covers every condition.
 
+**Runs that never start are retried; runs that started are never re-rolled.** A lost DDS reply at startup can leave Nav2 half-configured, so the scenario never begins and the bag holds nothing to judge. The runner retries those (up to 3 times). Once the scenario has started, the run stands whatever happens, so a bad outcome can't be retried away.
+
 **Start and goal spots stay clear of pedsim's waypoints.** A robot parked on a waypoint stops people reaching it, so they circle the robot indefinitely. The first test run found this: the supervisor correctly refused to move with people 0.36 m away, for the whole run.
 
 ## Analysis
@@ -54,6 +56,8 @@ The choices that shaped roverwatch, and why. Newest last.
 
 **Collisions are the wrong yardstick here.** Simulated people step aside, so even the rogue planner never touched anyone. How close the robot chose to drive is what separates safe from unsafe.
 
-**Check the simulator, not just the robot.** Each run is checked for people the LiDAR couldn't see and for wheel commands applied late. A failing run is left out, and the reason is listed. Two real simulator bugs surfaced this way: Flatland's odometry velocity was in world axes (patched), and lost spawn replies left people invisible (bridge now retries).
+**Check the simulator, not just the robot.** Each run is checked for people the LiDAR couldn't see, for wheel commands applied late, and for running too slowly against the wall clock (pedsim's people run on it). A failing run is left out, and the reason is listed. Two real simulator bugs surfaced this way: Flatland's odometry velocity was in world axes (patched), and lost spawn replies left people invisible (bridge now retries).
 
 **Extraction and plotting are separate.** `analyse.py` needs ROS to read bags and runs in the image; `plots.py` needs only matplotlib and reads the CSV, so figures can be restyled without re-reading 1.4 GB of bags.
+
+**Re-run the whole batch after the simulator fixes.** The odometry fix changes what both Nav2 and the supervisor see, so first-batch numbers couldn't be patched; all 80 runs were recorded again. The first batch is kept aside for comparison.

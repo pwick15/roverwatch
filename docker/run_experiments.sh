@@ -24,17 +24,23 @@ for seed in $(seq 1 "$SEEDS"); do
         echo "[$n/$total] $name: done already, skipping"
         continue
       fi
-      rm -rf "/results/$name"
-      echo "[$n/$total] $name  (started $(date +%H:%M:%S))"
-      # Hard timeout in case something hangs; SIGINT first so the bag closes cleanly.
-      timeout --signal=INT --kill-after=20 $((DURATION + 120)) \
-        ros2 launch roverwatch_sim experiment.launch.py \
-          supervisor:=$sup fault:=$fault seed:=$seed duration:=$DURATION out:=/results/$name \
-          > "/results/logs/$name.log" 2>&1
+      # A DDS service reply lost at startup can leave Nav2 half-configured, so the
+      # scenario never starts. Retry those; a run that started is kept whatever happens.
+      for attempt in 1 2 3; do
+        rm -rf "/results/$name"
+        echo "[$n/$total] $name  (started $(date +%H:%M:%S))"
+        # Hard timeout in case something hangs; SIGINT first so the bag closes cleanly.
+        timeout --signal=INT --kill-after=20 $((DURATION + 120)) \
+          ros2 launch roverwatch_sim experiment.launch.py \
+            supervisor:=$sup fault:=$fault seed:=$seed duration:=$DURATION out:=/results/$name \
+            > "/results/logs/$name.log" 2>&1
+        # Make sure nothing from this run lingers into the next one.
+        pkill -9 -f "flatland_server|pedsim_simulator|nav2_|ros2 bag|roverwatch_" 2>/dev/null
+        sleep 3
+        grep -q "\]: running: " "/results/logs/$name.log" && break
+        echo "   never started (attempt $attempt)"
+      done
       grep -h "goals reached" "/results/logs/$name.log" | tail -1 | sed 's/^.*done:/   /'
-      # Make sure nothing from this run lingers into the next one.
-      pkill -9 -f "flatland_server|pedsim_simulator|nav2_|ros2 bag|roverwatch_" 2>/dev/null
-      sleep 3
     done
   done
 done

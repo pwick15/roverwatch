@@ -127,7 +127,7 @@ def figures(rows, out):
     strip(ax, no_rogue, rows, "goals_reached")
     ax.set_ylim(bottom=0)
     ax.set_ylabel("goals reached per 90 s run")
-    title(ax, "The cost: a little less work done", "Navigation goals reached. Line: median.")
+    title(ax, "The cost: less work done", "Navigation goals reached. Line: median.")
     save(fig, out, "goals.png")
     return n_runs
 
