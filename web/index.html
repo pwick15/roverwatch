@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>roverwatch · a runtime safety supervisor for robots around people</title>
+<!-- The room and replay run on engine.js, a simplified JS copy of the supervisor's rules.
+     The charts read results.js, exported from the real batch by analysis/export_web.py. -->
+<style>
+:root{
+  --ink:#16191d; --ink2:#4a525c; --ink3:#7d8590; --line:#e3e5e8; --bg:#f7f8f9; --card:#fff;
+  --sup:#257de0; --sup-soft:#e6f0fc; --nosup:#f47230; --neutral:#5b6470;
+  --fault-robot:#d64545; --fault-person:#9aa3ad; --floor:#eef0f2;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-snap-type:y proximity}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+a{color:var(--sup)}
+h1,h2,h3{margin:0 0 .45em;line-height:1.15;letter-spacing:-.015em}
+p{margin:0 0 .9em}
+[hidden]{display:none!important}
+button{font:inherit}
+.btn{font-size:14px;font-weight:550;border:1px solid #cfd4da;background:#fff;color:var(--ink);border-radius:6px;padding:8px 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--ink3)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.sup-on{background:var(--sup);border-color:var(--sup);color:#fff}
+.btn.sup-off{background:var(--nosup);border-color:var(--nosup);color:#fff}
+.btn.fault-on{background:#fdecec;border-color:#d64545;color:#a32626;cursor:default}
+.ctl-tip{font-size:13.5px;color:var(--ink3);margin:8px 0 0}
+kbd{font:600 12px var(--sans);border:1px solid #cfd4da;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff;color:var(--ink)}
+@media (hover:none){.card kbd{display:none}}
+/* playground panel */
+.sup-toggle{width:100%;display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font:600 15px var(--sans);color:var(--ink)}
+.sup-toggle:hover,.fbtn:hover{border-color:var(--ink3)}
+.sup-toggle .st{margin-left:auto;font-size:14px;color:var(--sup)}
+.sup-toggle.off .st{color:var(--nosup)}
+.track{width:36px;height:20px;border-radius:10px;background:var(--sup);position:relative;transition:background .2s;flex:none}
+.track::after{content:"";position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s}
+.sup-toggle.off .track{background:var(--nosup)}
+.sup-toggle.off .track::after{left:2px}
+.pl-sec{font-size:11.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:16px 0 6px}
+.faults,.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fbtn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font:550 14px var(--sans);color:var(--ink);cursor:pointer;text-align:left}
+.fbtn.fault-on{border-color:#d64545;color:#a32626;background:#fdf3f3;cursor:default}
+.fbtn .bar{position:absolute;left:0;bottom:0;height:3px;width:0;background:#d64545}
+.stat{border:1px solid var(--line);border-top:3px solid var(--sup);border-radius:8px;padding:8px 12px;background:#fff}
+.stat.off{border-top-color:var(--nosup)}
+.stat span{display:block;font-size:12.5px;color:var(--ink2)}
+.stat b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.reset-link{display:block;margin:12px 0 0 auto;background:none;border:0;padding:0;color:var(--ink2);font:500 13.5px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@keyframes flash{from{box-shadow:0 0 0 4px var(--sup)}to{box-shadow:0 0 0 0 transparent}}
+.stage.flash canvas{animation:flash .6s}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+.gh-corner{position:fixed;right:14px;top:12px;z-index:40;padding:6px 11px}
+.ghm{width:16px;height:16px;fill:currentColor;flex:none}
+
+/* ---------------- story: sticky stage + steps ---------------- */
+.story{position:relative}
+.stage-wrap{position:sticky;top:0;height:100vh;z-index:1}
+.stage{position:absolute;transition:left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1),width .7s cubic-bezier(.4,0,.2,1)}
+.canvas-box{position:relative;border-radius:10px;overflow:hidden;background:var(--floor);box-shadow:0 0 0 1px var(--line),0 6px 24px rgba(20,30,40,.06)}
+.canvas-box canvas{display:block;width:100%;touch-action:none}
+.story.play .canvas-box canvas{cursor:crosshair}
+.hero-top{position:absolute;left:50%;width:min(92vw,900px);transform:translateX(-50%);bottom:calc(100% + 22px);text-align:center;transition:opacity .4s}
+.hero-top .kicker{font-size:13px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--sup);margin:0 0 8px}
+.hero-top h1{font-size:clamp(24px,min(3.6vw,5.2vh),50px);font-weight:720;margin:0}
+.hero-top .sub{font-size:clamp(15px,2.2vh,19px);color:var(--ink2);margin:10px 0 0}
+.hero-bottom{position:absolute;left:50%;width:min(92vw,900px);transform:translateX(-50%);top:calc(100% + 18px);text-align:center;transition:opacity .4s}
+.tags{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:16px}
+.tags span{font-size:13px;font-weight:550;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:4px;padding:3px 8px}
+.hero-actions{display:flex;justify-content:center;gap:8px}
+.story.docked .hero-top,.story.docked .hero-bottom{opacity:0;pointer-events:none}
+
+.banner{position:absolute;top:12px;left:12px;background:var(--ink);color:#fff;font-size:13.5px;font-weight:550;padding:6px 12px;border-radius:5px;white-space:nowrap;pointer-events:none}
+.log{position:absolute;top:10px;right:10px;width:min(300px,46%);background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.5;pointer-events:none}
+.log h4{margin:0 0 3px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.log-lines > div{display:flex;gap:8px;white-space:nowrap;overflow:hidden}
+.log-lines > div span:first-child{color:var(--ink3);min-width:42px}
+.log-lines > div span:last-child{margin-left:auto;color:var(--ink2)}
+.log div b{font-weight:600}
+.hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(22,25,29,.85);color:#fff;font-size:13px;padding:6px 12px;border-radius:5px;pointer-events:none;transition:opacity .5s;white-space:nowrap}
+
+/* HUD: planner -> supervisor -> wheels, built up step by step */
+.hud{display:flex;align-items:stretch;gap:8px;margin-top:10px;transition:opacity .4s}
+.hud.off{opacity:0}
+.story:not(.docked) .hud{display:none}  /* else its hidden height pushes the hero buttons off screen */
+.box{background:#fff;border:1px solid var(--line);border-radius:7px;padding:7px 11px;transition:box-shadow .3s,opacity .3s}
+.box small{display:block;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+.box b{display:block;font-size:20px;font-weight:650;line-height:1.25;min-width:96px}
+.box.sup{flex:1;border-color:#b8d2f3;background:var(--sup-soft)}
+.box.sup.bypassed{background:#fff;border-style:dashed;border-color:var(--line)}
+.box.sup.bypassed .rules{opacity:.45}
+.arrow{align-self:center;color:var(--ink3);font-size:18px}
+.rules{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.rule{font-size:12px;font-weight:550;padding:3px 7px;border-radius:4px;background:#fff;border:1px solid #cfdcec;color:var(--ink3);transition:background .1s,color .1s}
+.rule.on{background:var(--sup);border-color:var(--sup);color:#fff}
+.box.sup.bypassed .rule.on{background:#fff;color:var(--sup);border-color:var(--sup)}
+.rules .state{font-size:12.5px;font-weight:600;color:var(--ink3)}
+.rules .state.on{color:var(--sup)}
+.box.intro,.rule.intro{animation:intro 1.6s ease-out}
+@keyframes intro{0%,40%{box-shadow:0 0 0 4px rgba(37,125,224,.35)}100%{box-shadow:0 0 0 0 rgba(37,125,224,0)}}
+
+.steps{position:relative;z-index:2;margin-top:-100vh;width:450px;padding-left:40px;pointer-events:none}
+.step{min-height:92vh;display:flex;align-items:center;scroll-snap-align:center}
+.drive-btn{position:fixed;right:20px;bottom:20px;z-index:30;box-shadow:0 6px 20px rgba(20,30,40,.18);transition:opacity .3s}
+.drive-btn.gone,.gh-corner.gone{opacity:0;pointer-events:none}
+.gh-corner{transition:opacity .3s}
+.step.hero-spacer{min-height:100vh}
+.step:last-child{min-height:110vh}
+.card{pointer-events:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px;box-shadow:0 4px 18px rgba(20,30,40,.06);opacity:.28;transition:opacity .35s}
+.step.active .card{opacity:1}
+.card h3{font-size:23px;font-weight:680}
+.card p{color:var(--ink2);margin-bottom:.6em}
+.card p:last-child{margin-bottom:0}
+.card .live{color:var(--ink);font-weight:600}
+.card ul.where{list-style:none;padding:0;margin:.2em 0 .8em}
+.card ul.where li{padding:7px 0 7px 12px;border-left:3px solid var(--line);margin-bottom:5px;color:var(--ink)}
+.key{display:grid;gap:6px;margin:.4em 0 .8em;font-size:15px}
+.key span{display:flex;align-items:center;color:var(--ink)}
+.card .ctl{display:flex;flex-wrap:wrap;gap:6px;margin:.6em 0}
+.card .score{font-size:14px;color:var(--ink2);display:grid;gap:2px}
+.linkbtn{background:none;border:0;padding:0;color:var(--sup);cursor:pointer;font-size:15px;font-weight:550}
+.mobile-hero{display:none}
+
+/* ---------------- sections after the story ---------------- */
+.sec{max-width:1080px;margin:0 auto;padding:16vh 28px 0}
+.sec h2{font-size:clamp(28px,3vw,38px);font-weight:720}
+.sec .lead{font-size:19px;color:var(--ink2);max-width:640px}
+
+/* stopping distance */
+.stop-svg{width:100%;height:auto;display:block;margin:26px 0 10px}
+.rulers{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:40px}
+.ruler{outline:none;user-select:none;-webkit-user-select:none}
+.ruler .r-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.ruler .r-label{font-size:14px;font-weight:600;color:var(--ink2)}
+.ruler .r-val{font-size:20px;font-weight:650}
+.ruler .r-track{position:relative;height:40px;margin-bottom:30px;cursor:ew-resize;touch-action:none}
+.ruler svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ruler .r-fill{position:absolute;left:0;bottom:16px;height:6px;background:var(--sup);border-radius:1px}
+.ruler .r-base{position:absolute;left:0;right:0;bottom:16px;height:6px;background:#e1e5ea;border-radius:1px}
+.ruler .r-needle{position:absolute;bottom:10px;width:2px;height:28px;margin-left:-1px;background:var(--ink)}
+.ruler .r-needle::before{content:"";position:absolute;top:-6px;left:-6px;width:14px;height:10px;background:var(--ink);border-radius:2px}
+.ruler:focus-visible .r-needle::before{box-shadow:0 0 0 3px rgba(37,125,224,.45)}
+details.more{margin-top:22px;font-size:15px;color:var(--ink2)}
+details.more summary{cursor:pointer;color:var(--sup);font-weight:550}
+details.more .formula{margin-top:8px;font-size:15px}
+
+/* results */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0 40px}
+.tile{border-top:3px solid var(--ink);padding-top:10px}
+.tile b{display:block;font-size:34px;font-weight:720;line-height:1.1;letter-spacing:-.02em}
+.tile span{display:block;font-size:14px;color:var(--ink2);margin-top:4px;line-height:1.4}
+.legend{display:flex;gap:20px;font-size:14px;color:var(--ink2);margin-bottom:12px;flex-wrap:wrap}
+.legend svg{vertical-align:-2px;margin-right:6px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.chart{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 16px 8px;position:relative}
+.chart h3{font-size:17px;font-weight:650;margin:0 0 2px}
+.chart p{font-size:13.5px;color:var(--ink3);margin:0 0 6px;min-height:2.8em}
+.chart svg{width:100%;height:auto;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:5px 8px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-120%)}
+.foot-note{font-size:13.5px;color:var(--ink3);margin-top:10px}
+
+/* replay */
+.replay{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:24px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pair canvas{width:100%;display:block;border-radius:6px;background:var(--floor)}
+.cap{display:flex;justify-content:space-between;font-size:13.5px;color:var(--ink2);margin:6px 2px 0}
+.cap b{color:var(--ink)}
+.bar{display:flex;align-items:center;gap:10px;margin-top:12px}
+.bar .t{font-weight:600;font-size:14px;min-width:52px;text-align:right}
+canvas.tl{flex:1;height:34px;cursor:pointer;display:block}
+
+/* architecture build-up */
+.arch-story{display:flex;flex-direction:column;margin-top:20px}
+.arch-steps{order:2}
+.arch-steps .astep{min-height:48vh;display:flex;align-items:flex-start;justify-content:center;padding-top:4vh}
+.arch-steps .astep > div{max-width:620px;text-align:center}
+.arch-steps .astep > div{opacity:.28;transition:opacity .35s}
+.arch-steps .astep.active > div{opacity:1}
+.arch-steps h3{font-size:21px;font-weight:680}
+.arch-steps p{color:var(--ink2)}
+.arch-stage{order:1;position:sticky;top:8vh;z-index:2;background:var(--bg);padding:10px 0 18px}
+svg.arch{width:100%;height:auto;display:block}
+svg.arch g{transition:opacity .5s}
+svg.arch .s2,svg.arch .s3{opacity:0}
+svg.arch.at2 .s2,svg.arch.at3 .s2,svg.arch.at3 .s3{opacity:1}
+svg.arch.at2 .s1only,svg.arch.at3 .s1only{opacity:0}
+svg.arch rect{fill:#fff;stroke:#c9ced5;stroke-width:1.2}
+svg.arch .sup rect.outer{fill:var(--sup-soft);stroke:var(--sup)}
+svg.arch .core rect{fill:var(--sup);stroke:var(--sup)}
+svg.arch .core text{fill:#fff}
+svg.arch .dash rect{fill:#fafafa;stroke-dasharray:5 4}
+svg.arch text{font:600 18px var(--sans);fill:var(--ink);text-anchor:middle}
+svg.arch text.sub{font:400 14.5px var(--sans);fill:var(--ink3)}
+svg.arch .core text.sub{fill:#dce9fa}
+svg.arch path{fill:none;stroke:#8d959f;stroke-width:1.5;marker-end:url(#ah)}
+
+/* what I built */
+.tech{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:40px}
+.tcard{min-width:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.tcard.wide{grid-column:1/-1}
+.tcard h3{font-size:18px;font-weight:650}
+.tcard p{color:var(--ink2);font-size:15.5px}
+.tcard .src{font-size:14px;margin:8px 0 0}
+.tcard pre{background:#16191d;color:#e6e9ed;border-radius:8px;padding:14px 16px;overflow:auto;font-size:13px;line-height:1.5;margin:10px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
+p code,td code{background:#f0f2f4;border-radius:3px;padding:1px 4px}
+table.t.small{font-size:14px;margin-top:6px}
+table.t.small td:first-child{width:70px}
+/* caught + stack */
+.caught{list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.caught li{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:15px;color:var(--ink2)}
+.caught b{display:block;color:var(--ink);margin-bottom:2px}
+.stack{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:24px}
+.stack div{border-top:2px solid var(--line);padding-top:10px}
+.stack h4{margin:0 0 3px;font-size:15px}
+.stack p{margin:0;font-size:14px;color:var(--ink2)}
+footer{max-width:1080px;margin:14vh auto 0;padding:24px 28px 12vh;border-top:1px solid var(--line);font-size:14px;color:var(--ink3)}
+
+dialog{border:1px solid var(--line);border-radius:10px;padding:22px;max-width:680px;width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+dialog::backdrop{background:rgba(20,25,30,.35)}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{font-size:12.5px;color:var(--ink3);font-weight:600}
+table.t td:first-child{white-space:nowrap;color:var(--ink3)}
+
+@media(max-width:1199px){.steps{width:390px;padding-left:20px}.card{padding:16px 18px}}
+@media(max-width:899px){
+  body{font-size:16px}
+  .stage-wrap{height:auto;background:var(--bg);padding:8px 8px 6px;box-shadow:0 6px 14px rgba(0,0,0,.05);z-index:3}
+  .gh-corner{display:none}
+  .tech{grid-template-columns:1fr}
+  .hud{flex-wrap:wrap}
+  .hud .plan,.hud .wheels{flex:1}
+  .box.sup{order:5;flex-basis:100%}
+  .arrow.a-sup{display:none}
+  .stage{position:static}
+  .hero-top,.hero-bottom{display:none}
+  .hud{gap:5px;margin-top:6px}
+  .box{padding:5px 7px}
+  .box b{font-size:15px;min-width:0}
+  .box small{font-size:10px}
+  .rule{font-size:11px;padding:2px 5px}
+  .log{display:none}
+  .steps{margin-top:0;width:auto;padding:0 12px;z-index:0}
+  .step{min-height:70vh;align-items:flex-end;padding-bottom:6vh}
+  .step.hero-spacer{min-height:auto;padding:24px 0 10vh}
+  .mobile-hero{display:block}
+  .mobile-hero h1{font-size:30px}
+  .mobile-hero .tags{justify-content:flex-start}
+  .mobile-hero .hero-actions{justify-content:flex-start}
+  .rulers,.charts,.caught,.stack,.pair{grid-template-columns:1fr}
+  .tiles{grid-template-columns:1fr 1fr}
+  .arch-story{grid-template-columns:1fr}
+  .arch-stage{top:0;background:var(--bg);padding:8px 0;z-index:2}
+  .arch-steps .astep{min-height:45vh}
+}
+</style>
+</head>
+<body>
+<a class="btn dark drive-btn gone" href="#s-play">Drive it yourself →</a>
+<a class="btn gh-corner" href="https://github.com/pwick15/roverwatch"><svg class="ghm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+
+<section class="story" id="story">
+  <div class="stage-wrap">
+    <div class="stage">
+      <div class="hero-top"><p class="kicker">roverwatch</p><h1>A runtime safety supervisor<br>for robots that work around people</h1><p class="sub">The planner does the driving. The supervisor checks every command before it reaches the wheels, and overrides it when the planner or a sensor gets it wrong.</p></div>
+      <div class="canvas-box"><canvas id="room"></canvas>
+        <div class="banner" hidden></div>
+        <div class="log" hidden><h4>Intervention log</h4><div class="log-lines"></div></div>
+        <div class="hint" hidden>Move your pointer over the room to steer</div>
+      </div>
+      <div class="hud off">
+        <div class="box plan"><small>Planner asks</small><b class="v-req">–</b></div>
+        <div class="arrow">→</div>
+        <div class="box sup" hidden><small>Supervisor</small><div class="rules"></div></div>
+        <div class="arrow a-sup" hidden>→</div>
+        <div class="box wheels"><small>Wheels get</small><b class="v-out">–</b></div>
+      </div>
+      <div class="hero-bottom">
+        <div class="tags" id="tags"></div>
+        <div class="hero-actions"><a class="btn dark" href="#s1">How it works ↓</a><a class="btn" href="#s-play">Drive it yourself</a><a class="btn" href="#built">What I built</a><a class="btn" href="https://github.com/pwick15/roverwatch"><svg class="ghm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="step hero-spacer" data-s="hero"><div class="mobile-hero">
+      <p class="kicker" style="font-size:13px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--sup);margin:0 0 6px">roverwatch</p>
+      <h1>A runtime safety supervisor for robots that work around people</h1>
+      <p style="color:var(--ink2);margin:0 0 14px">The planner does the driving. The supervisor checks every command before it reaches the wheels, and overrides it when the planner or a sensor gets it wrong.</p>
+      <div class="tags" id="tags-m"></div>
+      <div class="hero-actions" style="flex-wrap:wrap"><a class="btn dark" href="#s1">How it works ↓</a><a class="btn" href="#s-play">Drive it yourself</a><a class="btn" href="#built">What I built</a><a class="btn" href="https://github.com/pwick15/roverwatch"><svg class="ghm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
+    </div></div>
+
+    <div class="step" id="s1" data-s="context"><div class="card">
+      <h3>Robots already work around people</h3>
+      <ul class="where"><li>Floor scrubbers at conferences</li><li>Delivery robots in hospitals</li><li>Companion robots in aged care homes</li></ul>
+      <p>They need to get their job done without running into anyone.</p>
+    </div></div>
+
+    <div class="step" data-s="planner"><div class="card">
+      <h3>A planner decides where to go</h3>
+      <p>It picks the next goal (the flag) and drives the robot there.</p>
+    </div></div>
+
+    <div class="step" data-s="people"><div class="card">
+      <h3>What if someone's in the way?</h3>
+      <p>The planner sees them and steers around. The dark line is the path it's planning to take.</p>
+    </div></div>
+
+    <div class="step" data-s="wrong"><div class="card">
+      <h3>Most of the time, that's fine</h3>
+      <p>But a planner is a big, complicated piece of software. A bug, a bad update or someone tampering with it can make it do something dangerous.</p>
+    </div></div>
+
+    <div class="step" data-s="rogue"><div class="card">
+      <h3>So let's break it on purpose</h3>
+      <p>This planner chases whoever is closest, at twice the robot's speed limit. It's the worst case I could think of.</p>
+      <div class="key"><span><span class="sw" style="background:var(--fault-robot)"></span>Robot driving into someone's space</span></div>
+      <p class="live">Time in someone's space: <span data-live="inSpace">0.0 s</span></p>
+    </div></div>
+
+    <div class="step" data-s="fault"><div class="card">
+      <h3>Who bumped into whom?</h3>
+      <div class="key">
+        <span><span class="sw" style="background:var(--fault-robot)"></span>The robot drove into someone</span>
+        <span><span class="sw" style="background:var(--fault-person)"></span>Someone walked into the robot</span>
+      </div>
+      <p>People walk into robots too, especially from behind. That's not the robot's fault, so I only count the red ones against it.</p>
+      <p class="live">Robot's fault: <span data-live="robotFault">0</span> · theirs: <span data-live="personFault">0</span></p>
+    </div></div>
+
+    <div class="step" data-s="supervisor"><div class="card">
+      <h3>Now add a supervisor</h3>
+      <p>Same broken planner, still trying to chase people. But now every command has to get past a small program sitting between the planner and the wheels.</p>
+      <p>It still wants to chase people. It just can't.</p>
+      <p class="live">Time in someone's space: <span data-live="inSpace">0.0 s</span></p>
+    </div></div>
+
+    <div class="step" data-s="lidar"><div class="card">
+      <h3>How does it know where people are?</h3>
+      <p>From here on the planner behaves again, so the rules are easier to see.</p>
+      <p>The robot has a laser scanner that sweeps the room and measures how far away things are. Each dot is a spot the laser hit. The supervisor checks every dot against a map of the room.</p>
+      <div class="key">
+        <span><span class="sw" style="background:#c3c9d0;outline:1px solid #6b737d"></span>On the map, so it's a wall or furniture</span>
+        <span><span class="sw" style="background:#7b61a8"></span>Not on the map, so it might be a person</span>
+      </div>
+    </div></div>
+
+    <div class="step" data-s="limit"><div class="card">
+      <h3>Rule 1: stick to the limits</h3>
+      <p>Here the planner asks for 0.8&nbsp;m/s. The wheels never get more than 0.5, and the supervisor won't let it speed up or brake harder than the motors can.</p>
+    </div></div>
+
+    <div class="step" data-s="slow"><div class="card">
+      <h3>Rule 2: slow down near people</h3>
+      <p>Within 2&nbsp;m of someone, the speed limit drops the closer they get.</p>
+    </div></div>
+
+    <div class="step" data-s="stop"><div class="card">
+      <h3>Rule 3: stop in time</h3>
+      <p>If someone's closer than 0.5&nbsp;m plus the distance the robot needs to brake, it stops.</p>
+      <p><a class="linkbtn" href="#stopping">How far is that?</a> · <button class="linkbtn" data-open-rules>All the rules</button></p>
+    </div></div>
+
+    <div class="step" data-s="freeze"><div class="card">
+      <h3>What if the planner stops talking?</h3>
+      <p>Usually it's crashed or hung. Its path freezes and it stops sending commands. Without a supervisor the wheels keep doing the last thing they were told.</p>
+      <div class="key"><span><span class="sw" style="background:var(--nosup);opacity:.6"></span>Where it would have gone without a supervisor</span></div>
+      <p><button class="btn" data-replay>Run it again</button></p>
+    </div></div>
+
+    <div class="step" data-s="blind"><div class="card">
+      <h3>What if the scanner stops?</h3>
+      <p>Now the robot can't see anyone (they fade out). The supervisor stops it rather than letting it drive on what it saw a second ago.</p>
+      <div class="key"><span><span class="sw" style="background:var(--nosup);opacity:.6"></span>Where it would have gone without a supervisor</span></div>
+      <p><button class="btn" data-replay>Run it again</button></p>
+    </div></div>
+
+    <div class="step" data-s="log"><div class="card">
+      <h3>It writes everything down</h3>
+      <p>Every time the supervisor steps in, it logs which rule, when, and the speeds before and after. So I can go back and check any run.</p>
+    </div></div>
+
+    <div class="step" id="s-play" data-s="play"><div class="card">
+      <h3>Your turn</h3>
+      <p>You're the planner now. Point at the room and the robot drives there. Move away and it goes back to its own route.</p>
+      <p>Try to get into someone's space, then switch the supervisor off and try again.</p>
+      <button class="sup-toggle" data-c="sup" role="switch" aria-checked="true"><span>Supervisor</span><span class="st">On</span><span class="track"></span><kbd>Space</kbd></button>
+      <div class="pl-sec">Break something for 5 s</div>
+      <div class="faults">
+        <button class="fbtn" data-c="freeze"><span class="lbl">Freeze planner</span><kbd>F</kbd><i class="bar"></i></button>
+        <button class="fbtn" data-c="blind"><span class="lbl">Scanner off</span><kbd>S</kbd><i class="bar"></i></button>
+      </div>
+      <div class="pl-sec">Time in someone's space</div>
+      <div class="stats">
+        <div class="stat"><span>With supervisor</span><b data-score="on">0.0 s</b></div>
+        <div class="stat off"><span>Without</span><b data-score="off">0.0 s</b></div>
+      </div>
+      <button class="reset-link" data-c="reset">Start over</button>
+    </div></div>
+  </div>
+</section>
+
+<section class="sec" id="stopping">
+  <h2>How close is too close?</h2>
+  <p class="lead">Depends how fast it's going. The robot needs a moment to react, then some room to brake. Have a play with the numbers.</p>
+  <svg class="stop-svg" viewBox="0 0 1000 228"></svg>
+  <div class="rulers"><div id="r-v"></div><div id="r-t"></div><div id="r-a"></div></div>
+  <details class="more"><summary>The maths</summary><div class="formula"></div></details>
+</section>
+
+<section class="sec" id="results">
+  <h2>Does it hold up?</h2>
+  <p class="lead">The room above is a toy. The real test was 80 runs in a full ROS&nbsp;2 simulation, with four kinds of fault, each run ten times with the supervisor on and ten with it off. I scored every run against what the simulator says actually happened, not what the robot thought happened.</p>
+  <div class="tiles">
+    <div class="tile"><b>0 s</b><span>driving into someone's space, in 39 of 40 supervised runs</span></div>
+    <div class="tile"><b>≤ 0.55 s</b><span>to stop when the planner or scanner stopped</span></div>
+    <div class="tile"><b>2.4 m</b><span>driven blind without the supervisor (median)</span></div>
+    <div class="tile"><b>−28%</b><span>fewer goals reached, because it slows down near people</span></div>
+  </div>
+  <div class="legend">
+    <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="#f47230"/></svg>No supervisor</span>
+    <span><svg width="12" height="12"><rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" fill="#257de0"/></svg>Supervisor</span>
+    <span><svg width="16" height="12"><line x1="1" x2="15" y1="6" y2="6" stroke="#16191d" stroke-width="2"/></svg>Median</span>
+    <span style="color:var(--ink3)">One dot per run. Hover for details.</span>
+  </div>
+  <div class="charts" id="charts"></div>
+  <p class="foot-note">79 of 80 runs: one was left out because the host computer slept mid-run.</p>
+
+  <h3 style="margin-top:56px;font-size:24px">Replay</h3>
+  <p class="lead" style="font-size:17px">Same rogue planner, same people. Left without the supervisor, right with it.</p>
+  <div class="replay" id="replay"></div>
+</section>
+
+<section class="sec" id="built">
+  <h2>What I built</h2>
+  <p class="lead">The animations above run a simplified JavaScript copy of the rules so they work in a browser. The real system is a C++ supervisor, a ROS&nbsp;2 node around it, and a simulated experiment that tries to break it.</p>
+  <div class="arch-story">
+    <div class="arch-steps">
+      <div class="astep" data-a="1"><div><h3>On the robot</h3><p>The supervisor listens to the planner, the laser scanner and the wheel speeds. It's the only thing allowed to talk to the wheels.</p></div></div>
+      <div class="astep" data-a="2"><div><h3>The core is small on purpose</h3><p>The rules are plain C++17 with no memory allocation and no ROS, run at a fixed rate. That keeps it small enough to check by hand and to move onto a microcontroller later. A thin ROS&nbsp;2 node connects it to everything else.</p></div></div>
+      <div class="astep" data-a="3"><div><h3>Then I tried to break it</h3><p>I inject faults on purpose, record every run, and score it in Python against the simulator's ground truth.</p></div></div>
+    </div>
+    <div class="arch-stage">
+      <svg class="arch" viewBox="0 0 900 300" role="img" aria-label="Planner, LiDAR and odometry feed the supervisor, which drives the wheels; runs are recorded and analysed against ground truth">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8d959f" stroke="none"/></marker></defs>
+        <g class="s3 dash"><rect x="195" y="16" width="100" height="268" rx="8"/><text x="245" y="146">Fault</text><text x="245" y="164">injection</text></g>
+        <g><rect x="20" y="30" width="150" height="54" rx="8"/><text x="95" y="53">Planner</text><text x="95" y="75" class="sub">Nav2</text></g>
+        <g><rect x="20" y="123" width="150" height="54" rx="8"/><text x="95" y="146">LiDAR</text><text x="95" y="168" class="sub">laser scanner</text></g>
+        <g><rect x="20" y="216" width="150" height="54" rx="8"/><text x="95" y="239">Odometry</text><text x="95" y="261" class="sub">measured speed</text></g>
+        <g class="sup"><rect class="outer" x="330" y="70" width="210" height="160" rx="10"/><text x="435" y="98">Supervisor</text>
+          <text x="435" y="150" class="sub s1only">checks every command</text></g>
+        <g class="s2 core"><rect x="348" y="112" width="174" height="56" rx="6"/><text x="435" y="136">C++17 core</text><text x="435" y="157" class="sub">no heap · GoogleTest</text></g>
+        <g class="s2"><rect x="348" y="176" width="174" height="40" rx="6"/><text x="435" y="201" class="sub" style="fill:#16191d;font-size:15px">ROS 2 node · 20 Hz</text></g>
+        <g><rect x="592" y="38" width="154" height="58" rx="8"/><text x="669" y="63">Wheels</text><text x="669" y="83" class="sub">safe commands only</text></g>
+        <g class="s3"><rect x="592" y="206" width="134" height="58" rx="8"/><text x="659" y="231">Recorded run</text><text x="659" y="251" class="sub">rosbag</text></g>
+        <g class="s3"><rect x="746" y="206" width="150" height="58" rx="8"/><text x="821" y="231">Analysis</text><text x="821" y="251" class="sub">Python, ground truth</text></g>
+        <path d="M170,57 C260,57 260,110 328,110"/>
+        <path d="M170,150 H328"/>
+        <path d="M170,243 C260,243 260,190 328,190"/>
+        <path d="M540,110 C566,110 566,67 590,67"/>
+        <path class="s3" d="M540,190 C566,190 566,235 590,235"/>
+        <path class="s3" d="M726,235 H744"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="tech">
+    <div class="tcard wide">
+      <h3>The core's interface</h3>
+      <p>One call per tick. Time comes in as an input rather than from a clock, so the same inputs always give the same output, and nothing in <code>step()</code> allocates memory.</p>
+<pre><code>struct Inputs {
+  double now;              // s
+  Velocity command;        // planner's latest request
+  double command_stamp;    // when it arrived
+  Scan scan;               // borrowed, not copied
+  Velocity measured;       // from odometry
+  Pose pose;
+};
+
+class Supervisor {
+ public:
+  Supervisor(const Config&amp;, const Map&amp;);   // allocates once, here
+  Output step(const Inputs&amp; in);          // command + reason bitmask
+};</code></pre>
+      <p class="src"><a href="https://github.com/pwick15/roverwatch/blob/main/roverwatch_core/include/roverwatch_core/supervisor.hpp">supervisor.hpp ↗</a> · <a href="https://github.com/pwick15/roverwatch/blob/main/roverwatch_core/src/supervisor.cpp">supervisor.cpp ↗</a></p>
+    </div>
+    <div class="tcard">
+      <h3>Tested rule by rule</h3>
+      <p>28 GoogleTest cases, at least one per rule, plus two for the design itself: the same inputs give the same output, and <code>step()</code> never allocates.</p>
+      <p class="src"><a href="https://github.com/pwick15/roverwatch/blob/main/roverwatch_core/test/test_supervisor.cpp">test_supervisor.cpp ↗</a></p>
+    </div>
+    <div class="tcard">
+      <h3>The ROS&nbsp;2 node</h3>
+      <p>Runs the core at 20&nbsp;Hz. Nav2's commands are remapped through it, so the wheels only hear from the supervisor.</p>
+      <table class="t small">
+        <tr><td>in</td><td><code>cmd_vel_request</code>, <code>scan</code>, <code>odom</code>, <code>map</code></td></tr>
+        <tr><td>out</td><td><code>robot/cmd_vel</code>, <code>supervisor/status</code> (reasons + distances)</td></tr>
+      </table>
+      <p class="src"><a href="https://github.com/pwick15/roverwatch/blob/main/roverwatch_ros/src/supervisor_node.cpp">supervisor_node.cpp ↗</a></p>
+    </div>
+    <div class="tcard">
+      <h3>The experiment</h3>
+      <table class="t small">
+        <tr><td>faults</td><td>none, rogue planner, planner freezes 5&nbsp;s, scanner drops out 5&nbsp;s</td></tr>
+        <tr><td>runs</td><td>4 faults × supervisor on/off × 10 seeds = 80, each 90&nbsp;s</td></tr>
+        <tr><td>world</td><td>Nav2 in a 15 × 12&nbsp;m room, 7 pedsim people, Flatland physics</td></tr>
+        <tr><td>scoring</td><td>against the simulator's ground truth, not the robot's view</td></tr>
+      </table>
+      <p class="src"><a href="https://github.com/pwick15/roverwatch/blob/main/docs/results.md">Full results ↗</a> · <a href="https://github.com/pwick15/roverwatch/blob/main/docker/run_experiments.sh">run_experiments.sh ↗</a></p>
+    </div>
+    <div class="tcard">
+      <h3>Checking the simulator too</h3>
+      <p>Before a run counts, the analysis checks that all 7 people were visible to the scanner, commands reached the wheels on time, and the sim ran close to real time. Runs that fail are left out and listed.</p>
+      <p class="src"><a href="https://github.com/pwick15/roverwatch/blob/main/analysis/analyse.py">analyse.py ↗</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="caught">
+  <h2>What testing caught</h2>
+  <p class="lead">Checking against ground truth turned up bugs in the simulator, not just the robot. These would have quietly skewed the results.</p>
+  <ul class="caught">
+    <li><b>Speed in the wrong frame</b>The simulator under-reported speed when driving north or south, so the supervisor braked late. Patched.</li>
+    <li><b>Invisible people</b>A lost startup message left some people out of the scanner's world. Now retried.</li>
+  </ul>
+</section>
+
+<section class="sec" id="stack">
+  <h2>Stack</h2>
+  <div class="stack">
+    <div><h4>C++17</h4><p>Deterministic core, no heap allocation, GoogleTest.</p></div>
+    <div><h4>ROS 2 Humble + Nav2</h4><p>The node around the core; Nav2 as the planner it guards.</p></div>
+    <div><h4>Flatland + pedsim</h4><p>2D physics and crowds that walk their own routes.</p></div>
+    <div><h4>Python</h4><p>Ground-truth metrics, integrity checks, plots.</p></div>
+    <div><h4>rosbag (MCAP)</h4><p>Every run recorded and replayable.</p></div>
+    <div><h4>Docker</h4><p>One image, one command for all 80 runs.</p></div>
+  </div>
+</section>
+
+<footer>Code and full results: <a href="https://github.com/pwick15/roverwatch">github.com/pwick15/roverwatch</a></footer>
+
+<dialog id="rules-dialog">
+  <h3 style="font-size:20px">The rules</h3>
+  <table class="t">
+    <tr><th>Rule</th><th>What it does</th><th>Value</th></tr>
+    <tr><td>SR-01</td><td>Speed cap falls as a person gets closer</td><td>from 2.0 m</td></tr>
+    <tr><td>SR-02</td><td>Stop for a person inside the protective distance</td><td>0.5 m + stopping distance</td></tr>
+    <tr><td>SR-03</td><td>Speed limits</td><td>0.5 m/s, 1.0 rad/s</td></tr>
+    <tr><td>SR-04</td><td>Acceleration limits</td><td>+1.0 / −1.5 m/s²</td></tr>
+    <tr><td>SR-05</td><td>Stop if the planner goes quiet</td><td>200 ms</td></tr>
+    <tr><td>SR-06</td><td>Stop if the scan is stale or garbage</td><td>200 ms, 5% bad readings</td></tr>
+    <tr><td>SR-08</td><td>Log every intervention with its reason</td><td>every tick it acts</td></tr>
+    <tr><td>SR-09</td><td>Stay stopped until the cause has cleared</td><td>1 s</td></tr>
+    <tr><td>SR-10</td><td>Stop before hitting anything in the path, walls included</td><td>stopping distance + 0.1 m</td></tr>
+  </table>
+  <p style="font-size:14px;color:var(--ink3);margin-top:12px">Anything the scanner hits that isn't on the map is treated as a possible person. Stopping distance = v·t<sub>react</sub> + v²/2a.</p>
+  <form method="dialog"><button class="btn">Close</button></form>
+</dialog>
+
+<script src="engine.js"></script>
+<script src="results.js"></script>
+<script>
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const TAGS = ['C++17', 'ROS 2', 'Nav2', 'GoogleTest', 'Python', 'Docker', 'Flatland', 'pedsim', 'rosbag'];
+for (const id of ['tags', 'tags-m']) $('#' + id).innerHTML = TAGS.map(t => `<span>${t}</span>`).join('');
+
+// ================= drawing =================
+const LOOKS = [['#7b61a8','#f1c27d','#3b2a20'],['#2a9d8f','#8d5524','#1b1b1b'],['#8d6e63','#e0ac69','#5a3a22'],
+               ['#b5577e','#c68642','#2b1d14'],['#6b7d47','#ffdbac','#8a6a3a'],['#9a7b2f','#a56a3a','#1b1b1b']];
+const C = { sup: '#257de0', nosup: '#f47230', neutral: '#5b6470', robotFault: '#d64545', personFault: '#9aa3ad', ink: '#16191d' };
+
+function fit(cv){
+  const w = cv.clientWidth, h = w * H / W, dpr = Math.min(2, devicePixelRatio || 1);
+  cv.style.height = h + 'px';
+  const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+  if (cv.width !== tw || cv.height !== th){ cv.width = tw; cv.height = th; }
+}
+function keepFit(cv){ fit(cv); new ResizeObserver(() => fit(cv)).observe(cv); }
+function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+// v: which layers to draw. The story turns them on one at a time.
+function drawWorld(cv, s, v = {}){
+  if (!cv.clientWidth) return;
+  const ctx = cv.getContext('2d'), sc = cv.width / W, k = cv.width / cv.clientWidth;
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.setTransform(sc,0,0,-sc,0,H*sc);   // world metres, y up
+  ctx.fillStyle = '#eef0f2'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(0,0,0,0.045)'; ctx.lineWidth = 0.015; ctx.beginPath();
+  for (let x = 1; x < W; x++){ ctx.moveTo(x,0); ctx.lineTo(x,H); }
+  for (let y = 1; y < H; y++){ ctx.moveTo(0,y); ctx.lineTo(W,y); }
+  ctx.stroke();
+  for (let i = 4; i < RECTS.length; i++){ const r = RECTS[i]; ctx.fillStyle = '#4b535e'; rr(ctx, r.x0, r.y0, r.x1-r.x0, r.y1-r.y0, 0.05); ctx.fill(); }
+  ctx.strokeStyle = '#4b535e'; ctx.lineWidth = 0.12; ctx.strokeRect(0.06,0.06,W-0.12,H-0.12);
+
+  if (v.route && s.goal){
+    if (v.loop){
+      ctx.strokeStyle = 'rgba(22,25,29,0.18)'; ctx.lineWidth = 0.03; ctx.setLineDash([0.12,0.1]);
+      ctx.beginPath(); LOOP.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    }
+    const pl = (!s.frozen && s.plan) || [[s.x, s.y]], end = pl[pl.length - 1];   // a frozen planner's live path isn't shown
+    ctx.strokeStyle = 'rgba(22,25,29,0.2)'; ctx.lineWidth = 0.03; ctx.setLineDash([0.1,0.1]);
+    ctx.beginPath(); ctx.moveTo(end[0], end[1]); ctx.lineTo(s.goal[0], s.goal[1]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(22,25,29,0.6)'; ctx.lineWidth = 0.05; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); pl.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.lineCap = 'butt';
+    const [gx, gy] = s.goal;   // flag
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + 0.55); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(gx, gy + 0.55); ctx.lineTo(gx + 0.32, gy + 0.45); ctx.lineTo(gx, gy + 0.35); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, gy, 0.12, 0.06, 0, 0, 2*Math.PI); ctx.fillStyle = 'rgba(22,25,29,0.25)'; ctx.fill();
+  }
+  if (v.stale && s.frozen){
+    ctx.strokeStyle = 'rgba(214,69,69,0.75)'; ctx.lineWidth = 0.045; ctx.setLineDash([0.07,0.07]);
+    ctx.beginPath(); v.stale.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (v.contacts && s.events){
+    for (const e of s.events){
+      const age = s.t - e.t; if (age > 12 || age < 0) continue;
+      ctx.globalAlpha = Math.max(0.15, 1 - age / 12);
+      ctx.strokeStyle = e.fault === 'robot' ? C.robotFault : C.personFault; ctx.lineWidth = 0.05;
+      ctx.beginPath(); ctx.moveTo(e.x-0.12,e.y-0.12); ctx.lineTo(e.x+0.12,e.y+0.12); ctx.moveTo(e.x-0.12,e.y+0.12); ctx.lineTo(e.x+0.12,e.y-0.12); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (v.rings){
+    for (const p of s.people){
+      ctx.beginPath(); ctx.arc(p.x, p.y, PERSON_R + 0.5, 0, 2*Math.PI);
+      if (p.inv){ ctx.fillStyle = 'rgba(214,69,69,0.13)'; ctx.fill(); ctx.strokeStyle = C.robotFault; ctx.lineWidth = 0.035; }
+      else { ctx.strokeStyle = 'rgba(22,25,29,0.16)'; ctx.lineWidth = 0.015; ctx.setLineDash([0.06,0.05]); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  if (v.hits && s.hits){
+    for (let i = 0; i < s.hits.length; i += 3){
+      ctx.fillStyle = s.hits[i+2] ? '#7b61a8' : '#c3c9d0';   // light grey so wall hits show against the dark walls
+      ctx.beginPath(); ctx.arc(s.hits[i], s.hits[i+1], 0.05, 0, 7); ctx.fill();
+    }
+  }
+  if (v.chase && s.chase !== null && s.chase !== undefined){
+    const p = s.people[s.chase];
+    ctx.strokeStyle = 'rgba(214,69,69,0.7)'; ctx.lineWidth = 0.03; ctx.setLineDash([0.1,0.08]);
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (v.ghost){
+    const g = v.ghost;
+    ctx.strokeStyle = 'rgba(244,114,48,0.6)'; ctx.lineWidth = 0.04; ctx.setLineDash([0.08,0.07]);
+    ctx.beginPath(); g.trail.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.setLineDash([]);
+    if (g.crash){ ctx.strokeStyle = C.robotFault; ctx.lineWidth = 0.06; const c = g.crash; ctx.beginPath(); ctx.moveTo(c.x-0.15,c.y-0.15); ctx.lineTo(c.x+0.15,c.y+0.15); ctx.moveTo(c.x-0.15,c.y+0.15); ctx.lineTo(c.x+0.15,c.y-0.15); ctx.stroke(); }
+    ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.th); ctx.globalAlpha = 0.55;
+    ctx.beginPath(); ctx.arc(0,0,ROBOT_R,0,2*Math.PI); ctx.fillStyle = C.nosup; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0.17,0); ctx.lineTo(0.09,0.055); ctx.lineTo(0.09,-0.055); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.restore();
+  }
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.th);
+  if (v.zones === 'auto' && s.sup){
+    const now = performance.now();
+    if (s.reasons & (R.PERSON_TOO_CLOSE | R.COLLISION_GUARD)) cv._zt = now;
+    const a = cv._zt ? Math.max(0, 1 - (now - cv._zt) / 1200) : 0;
+    if (a > 0){
+      ctx.globalAlpha = a; ctx.fillStyle = 'rgba(37,125,224,0.22)';
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,ROBOT_R+0.5+Math.max(s.stopping,0.1),-Math.PI/2,Math.PI/2); ctx.fill();
+      ctx.lineWidth = 0.04; ctx.strokeStyle = C.sup; ctx.beginPath(); ctx.arc(0,0,ROBOT_R+0.5+Math.max(s.stopping,0.1),-Math.PI/2,Math.PI/2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  } else if (v.zones){
+    // Thin arcs ahead of the robot, labelled in screen space below.
+    ctx.lineWidth = 0.025; ctx.strokeStyle = 'rgba(37,125,224,0.5)'; ctx.setLineDash([0.08,0.06]);
+    ctx.beginPath(); ctx.arc(0,0,ROBOT_R+2.0,-0.8,0.8); ctx.stroke();
+    if (v.zones > 1){ ctx.strokeStyle = C.sup; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.arc(0,0,ROBOT_R+0.5+s.stopping,-0.9,0.9); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  const body = v.neutral ? C.neutral : s.sup ? C.sup : C.nosup;
+  ctx.fillStyle = '#22262d'; rr(ctx,-0.09,0.13,0.18,0.08,0.03); ctx.fill(); rr(ctx,-0.09,-0.21,0.18,0.08,0.03); ctx.fill();
+  ctx.beginPath(); ctx.arc(0,0,ROBOT_R,0,2*Math.PI); ctx.fillStyle = body; ctx.fill();
+  ctx.lineWidth = 0.02; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0.17,0); ctx.lineTo(0.09,0.055); ctx.lineTo(0.09,-0.055); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(-0.03,0,0.06,0,2*Math.PI); ctx.fillStyle = '#16191d'; ctx.fill();
+  ctx.beginPath(); ctx.arc(-0.03,0,0.022,0,2*Math.PI); ctx.fillStyle = s.blind ? '#666' : '#7ee0a1'; ctx.fill();
+  ctx.restore();
+
+  if (s.blind) ctx.globalAlpha = 0.3;   // the robot can't see them
+  for (const p of s.people){
+    const L = LOOKS[p.look % LOOKS.length];
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.h);
+    ctx.beginPath(); ctx.ellipse(0,0,0.12,0.19,0,0,2*Math.PI); ctx.fillStyle = L[0]; ctx.fill();
+    ctx.beginPath(); ctx.arc(0.01,0,0.085,0,2*Math.PI); ctx.fillStyle = L[1]; ctx.fill();
+    ctx.beginPath(); ctx.arc(0.01,0,0.085,Math.PI/2,Math.PI*1.5); ctx.fillStyle = L[2]; ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  if (s.target){
+    const t = s.target; ctx.strokeStyle = 'rgba(22,25,29,0.75)'; ctx.lineWidth = 0.025; ctx.beginPath();
+    ctx.arc(t.x,t.y,0.14,0,2*Math.PI); ctx.moveTo(t.x-0.26,t.y); ctx.lineTo(t.x+0.26,t.y); ctx.moveTo(t.x,t.y-0.26); ctx.lineTo(t.x,t.y+0.26); ctx.stroke();
+  }
+
+  // Callouts in screen space so text isn't mirrored.
+  ctx.setTransform(1,0,0,1,0,0);
+  const label = (wx, wy, text, dx = 0, dy = -26) => {
+    const px = wx * sc, py = (H - wy) * sc, fs = 12.5 * k;
+    ctx.font = `600 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+    const tw = ctx.measureText(text).width, bx = Math.min(cv.width - tw - 16 * k, Math.max(4 * k, px + dx * k - tw / 2 - 6 * k)), by = py + dy * k - fs / 2 - 5 * k;
+    ctx.strokeStyle = 'rgba(22,25,29,0.5)'; ctx.lineWidth = k; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + dx * k, py + dy * k); ctx.stroke();
+    ctx.fillStyle = '#fff'; rr(ctx, bx, by, tw + 12 * k, fs + 10 * k, 4 * k); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 6 * k, py + dy * k);
+  };
+  if (v.supLabel && s.sup){
+    const r = s.reasons, now = performance.now();
+    const txt = r & R.PLANNER_TIMEOUT ? 'Stop: planner silent' : r & R.SCAN_STALE ? 'Stop: scanner silent' : r & R.PERSON_TOO_CLOSE ? 'Stop: person too close' : r & R.COLLISION_GUARD ? 'Stop: obstacle ahead'
+      : r & R.PERSON_SLOWDOWN ? (Math.abs(s.v) < 0.03 ? 'Waiting for a person to pass' : `Slowing for a person · ${Math.abs(s.v).toFixed(2)} m/s`) : null;
+    if (txt) cv._sl = { txt, until: now + 1200 };
+    if (cv._sl && now < cv._sl.until) label(s.x, s.y + 0.25, cv._sl.txt, 0, -34);
+  }
+  if (v.planLabel && s.plan && s.plan.length > 4){ const p = s.plan[Math.floor(s.plan.length * 0.7)]; label(p[0], p[1], 'planned path', 30, -26); }
+  if (v.stale && s.frozen && !v.play){ const e = v.stale[v.stale.length - 1]; label(e[0], e[1], 'planner frozen', 60, 10); }
+  if (v.ghost && !v.ghost.crash && Math.hypot(v.ghost.x - s.x, v.ghost.y - s.y) > 0.7) label(v.ghost.x, v.ghost.y, 'without a supervisor', 0, -26);   // once it's clear of the real robot's label
+  if (v.ghost && v.ghost.crash){ const c = v.ghost.crash; label(c.x, c.y, c.what === 'person' ? 'no supervisor: hits someone' : `no supervisor: hits ${c.what}`, 0, -30); }
+  if (v.goalLabel && s.goal) label(s.goal[0] + 0.15, s.goal[1] + 0.5, 'next goal', 40, -24);
+  if (v.chaseLabel && s.chase !== null && s.chase !== undefined){ const p = s.people[s.chase]; label(p.x, p.y + 0.2, 'target', 0, -30); }
+  if (v.zones && v.zones !== 'auto'){
+    // Blue text sitting on each arc, turned to follow it and kept the right way up.
+    const arcText = (rad, text) => {
+      const wx = s.x + (rad + 0.14) * Math.cos(s.th), wy = s.y + (rad + 0.14) * Math.sin(s.th);
+      let a = -s.th + Math.PI / 2; a = Math.atan2(Math.sin(a), Math.cos(a)); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+      ctx.save(); ctx.translate(wx * sc, (H - wy) * sc); ctx.rotate(a);
+      ctx.font = `600 ${11.5 * k}px ${getComputedStyle(document.body).fontFamily}`; ctx.fillStyle = C.sup; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 0); ctx.restore();
+    };
+    arcText(ROBOT_R + 2.0, 'slow down');
+    if (v.zones > 1) arcText(ROBOT_R + 0.5 + s.stopping, 'stop');
+  }
+}
+
+// Run fn(dt) every frame while el is on screen.
+function animate(el, fn){
+  let vis = false, running = false, last = null;
+  new IntersectionObserver(es => {
+    vis = es.some(e => e.isIntersecting);
+    if (vis && !running){ running = true; last = null; requestAnimationFrame(tick); }
+  }, { rootMargin: '80px' }).observe(el);
+  function tick(ts){
+    if (!vis){ running = false; return; }
+    const dt = last === null ? 0 : Math.min(0.3, (ts - last) / 1000); last = ts;
+    fn(dt); requestAnimationFrame(tick);
+  }
+}
+
+// ================= the story =================
+const NAMES = { PLANNER_TIMEOUT: 'Planner quiet', SCAN_STALE: 'Scanner quiet', SCAN_INVALID: 'Scan garbage', COLLISION_GUARD: 'Obstacle ahead',
+  PERSON_TOO_CLOSE: 'Person: stop', PERSON_SLOWDOWN: 'Person: slow', SPEED_LIMIT: 'Speed limit', ACCEL_LIMIT: 'Accel limit', RECOVERING: 'Waiting 1 s' };
+const CODE = Object.fromEntries(REASONS.map(([n, id]) => [n, id]));
+const LOGGED = R.PLANNER_TIMEOUT | R.SCAN_STALE | R.COLLISION_GUARD | R.PERSON_TOO_CLOSE | R.PERSON_SLOWDOWN;
+
+// Each step: what the sim does and which layers/HUD parts are on. Later steps inherit, then override.
+const STEPS = {
+  hero:       { planner: 'loop', sup: true, route: true, zones: 'auto', supLabel: true, care: 1, vmax: 0.5, cfg: { slowdown_distance: 0.01 } },
+  context:    {},
+  planner:    { sup: false, neutral: true, zones: 0, supLabel: false, hud: true, goalLabel: true, cfg: { slowdown_distance: 2.0 } },
+  people:     { goalLabel: false, planLabel: true },
+  wrong:      { planLabel: false },
+  // People stop watching for the robot here, so bumps (and who caused them) show up within seconds.
+  rogue:      { planner: 'rogue', route: false, rings: true, chase: true, chaseLabel: true, care: 0.1 },
+  fault:      { chaseLabel: false, contacts: true },
+  supervisor: { sup: true, neutral: false, supBox: true, supLabel: true },
+  // Back to the normal planner and normal people for the rules.
+  lidar:      { planner: 'loop', route: true, chase: false, rings: false, contacts: false, care: 1, hits: true },
+  limit:      { hits: false, vmax: 0.8, rules: ['SPEED_LIMIT', 'ACCEL_LIMIT'] },
+  slow:       { zones: 1, rules: ['PERSON_SLOWDOWN'] },
+  stop:       { zones: 2, rules: ['PERSON_TOO_CLOSE', 'COLLISION_GUARD'] },
+  freeze:     { zones: 0, vmax: 0.5, auto: 'freeze', rules: ['PLANNER_TIMEOUT', 'RECOVERING'] },
+  blind:      { auto: 'blind', hits: true, rules: ['SCAN_STALE'] },
+  log:        { auto: null, hits: false, log: true },
+  play:       { planner: 'mouse', route: false, play: true, rings: true, zones: 2 },
+};
+const ORDER = Object.keys(STEPS), RESOLVED = {};
+{ let acc = { rules: [] }; for (const k of ORDER){ const s = STEPS[k]; acc = { ...acc, ...s, rules: [...acc.rules, ...(s.rules || [])], reset: !!s.reset }; if (!('auto' in s)) acc.auto = acc.auto ?? null; RESOLVED[k] = acc; } }
+
+const story = $('#story'), stage = $('.stage'), cv = $('#room'), hud = $('.hud');
+const sim = new Sim({ seed: 15, planner: 'loop', supervisor: true, busy: true, loop: BOWTIE, cfg: { slowdown_distance: 0.01 } });
+sim.robot.x = 1.5; sim.robot.y = 1.5;
+keepFit(cv);
+for (let i = 0; i < 60; i++) sim.step();   // already moving when the page opens
+let cur = 'hero', V = RESOLVED.hero, docked = false, stepT = 0, enterT = 0, autoDone = false, stale = null, base = {}, ghost = null, faultStart = null, logLines = [], prevReasons = 0;
+const tally = { on: 0, off: 0 };
+
+function layout(){
+  const wrap = $('.stage-wrap'), vw = wrap.clientWidth, vh = innerHeight;
+  if (vw < 900){ stage.removeAttribute('style'); return; }
+  const hudH = 96;
+  let w, left, top;
+  if (!docked){
+    const ht = $('.hero-top').offsetHeight + 22, hb = $('.hero-bottom').offsetHeight + 18;
+    w = Math.max(260, Math.min(940, vw * 0.84, (vh - ht - hb - 32) * 1.5)); left = (vw - w) / 2;
+    top = Math.max(ht + 12, (vh - ht - w / 1.5 - hb) / 2 + ht);
+  }
+  else { w = Math.min(1100, vw - (vw < 1200 ? 420 : 530), (vh - 70 - hudH) * 1.5); left = vw - w - 36; top = Math.max(16, (vh - w / 1.5 - hudH) / 2); }
+  Object.assign(stage.style, { width: w + 'px', left: left + 'px', top: top + 'px' });
+}
+addEventListener('resize', layout); layout();
+
+function buildRules(){
+  const box = $('.rules'), have = new Set($$('.rule', box).map(e => e.dataset.n));
+  box.innerHTML = '';
+  for (const n of V.rules){
+    const e = document.createElement('span'); e.className = 'rule'; e.dataset.n = n; e.textContent = NAMES[n]; e.title = CODE[n];
+    if (!have.has(n)) e.classList.add('intro');
+    box.appendChild(e);
+  }
+}
+function show(el, on){ if (el.hidden === on){ el.hidden = !on; if (on){ el.classList.remove('intro'); void el.offsetWidth; el.classList.add('intro'); } } }
+
+function enter(name){
+  if (name === cur) return;
+  cur = name; V = RESOLVED[name];
+  const want = V.play ? 'loop' : V.planner;   // in play it drives its own route until you take over
+  if (sim.planner !== want) sim.planner = want;
+  if (V.sup && !sim.supervisorOn) sim.sup.last = { v: sim.robot.v, w: sim.robot.w };
+  sim.supervisorOn = V.sup;
+  if (V.cfg) sim.setConfig(V.cfg);
+  sim.care = V.care; sim.vmax = V.vmax;
+  if (V.reset) sim.reset();
+  docked = name !== 'hero'; story.classList.toggle('docked', docked); story.classList.toggle('play', !!V.play); layout();
+  hud.classList.toggle('off', !V.hud);
+  if (V.hud){ const p = $('.box.plan'); if (!p.dataset.seen){ p.dataset.seen = 1; [p, $('.box.wheels')].forEach(e => { e.classList.remove('intro'); void e.offsetWidth; e.classList.add('intro'); }); } }
+  show($('.box.sup'), !!V.supBox); $('.a-sup').hidden = !V.supBox;
+  buildRules();
+  $('.log').hidden = !V.log; $('.hint').hidden = !V.play;
+  if (!V.play) sim.target = null;
+  clearFault();
+  stepT = 0; base = { ...sim.metrics };
+  $$('.step').forEach(s => s.classList.toggle('active', s.dataset.s === name));
+  driveBtn();
+}
+// The shortcut to the playground shows while you're in the story, except in the playground itself.
+let storyOn = true;
+function driveBtn(){
+  $('.drive-btn').classList.toggle('gone', !storyOn || cur === 'hero' || cur === 'play');
+  $('.gh-corner').classList.toggle('gone', storyOn && cur === 'hero');
+}
+new IntersectionObserver(es => { storyOn = es[0].isIntersecting; driveBtn(); }, { rootMargin: '-50% 0px -50% 0px' }).observe(story);
+
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) enter(e.target.dataset.s); }), { rootMargin: '-50% 0px -50% 0px' });
+$$('.step').forEach(s => io.observe(s));
+
+// Pointer = planner in the last step.
+const toWorld = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * W, y: H - (e.clientY - b.top) / b.height * H }; };
+const aim = e => { if (!V.play) return; sim.planner = 'mouse'; sim.target = toWorld(e); $('.hint').style.opacity = 0; };
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) aim(e); });
+cv.addEventListener('pointerdown', aim);
+cv.addEventListener('pointerleave', () => { sim.target = null; if (V.play) sim.planner = 'loop'; });
+document.addEventListener('keydown', e => {
+  if (!V.play || e.metaKey || e.ctrlKey || e.altKey) return;
+  const c = { f: 'freeze', s: 'blind', ' ': 'sup' }[e.key.toLowerCase()];
+  if (!c) return;
+  e.preventDefault(); $(`[data-c=${c}]`).click();
+});
+const supBtn = $('[data-c=sup]');
+supBtn.onclick = () => { const on = !sim.supervisorOn; if (on) sim.sup.last = { v: sim.robot.v, w: sim.robot.w }; sim.supervisorOn = on; };
+const FAULT_S = 5;
+$('[data-c=freeze]').onclick = () => startFault('freeze', FAULT_S);
+$('[data-c=blind]').onclick = () => startFault('blind', FAULT_S);
+$('[data-c=reset]').onclick = () => {
+  sim.reset(); tally.on = tally.off = 0; clearFault();
+  const st = $('.stage'); st.classList.remove('flash'); void st.offsetWidth; st.classList.add('flash');
+};
+// While a fault runs, its button shows a countdown so the click visibly did something.
+function faultButtons(){
+  for (const [k, until, idle, busy] of [['freeze', sim.freezeUntil, 'Freeze planner', 'Frozen'], ['blind', sim.blindUntil, 'Scanner off', 'Scanner off']]){
+    const b = $(`[data-c=${k}]`), left = until - sim.t, on = left > 0 && left < 60;
+    b.classList.toggle('fault-on', on); b.disabled = on;
+    b.querySelector('.lbl').textContent = on ? `${busy} · ${Math.ceil(left)} s` : idle;
+    b.querySelector('.bar').style.width = on ? `${left / FAULT_S * 100}%` : '0';
+  }
+}
+$$('[data-open-rules]').forEach(b => b.onclick = () => $('#rules-dialog').showModal());
+
+function clearFault(){
+  sim.freezeUntil = -1; sim.blindUntil = -1;
+  ghost = null; faultStart = null; stale = null; autoDone = false; enterT = sim.t;
+}
+$$('[data-replay]').forEach(b => b.onclick = clearFault);
+function startFault(kind, secs = Infinity){
+  sim[kind](secs);
+  faultStart = { kind, t: sim.t, odo: sim.metrics.odo, stopped: null };
+  stale = kind === 'freeze' && sim.plan ? sim.plan.map(p => [...p]) : null;   // the path it was on when it froze
+  // The ghost is the same robot with no supervisor: the wheels keep the planner's last command.
+  ghost = sim.supervisorOn ? { x: sim.robot.x, y: sim.robot.y, th: sim.robot.th, v: sim.cmd.v, w: sim.cmd.w, trail: [[sim.robot.x, sim.robot.y]], until: sim.t + Math.min(secs, 12), crash: null } : null;
+}
+// What the held command runs into first (wall or person), checked against where people are now.
+function hitAt(x, y){
+  for (let i = 0; i < RECTS.length; i++) if (rectDist(x, y, RECTS[i]) < ROBOT_R) return i < 4 ? 'the wall' : 'furniture';
+  for (const p of sim.people) if (Math.hypot(p.x - x, p.y - y) < ROBOT_R + PERSON_R) return 'person';
+  return null;
+}
+// Seconds until the held command would hit something, so the fault is pulled when it matters.
+function timeToHit(){
+  const c = sim.cmd; let { x, y, th } = sim.robot;
+  for (let t = 0.05; t < 7; t += 0.05){ th += c.w * 0.05; x += c.v * Math.cos(th) * 0.05; y += c.v * Math.sin(th) * 0.05; if (hitAt(x, y)) return t; }
+  return Infinity;
+}
+function stepGhost(dt){
+  if (!ghost || ghost.crash || sim.t > ghost.until) return;
+  ghost.th += ghost.w * dt; ghost.x += ghost.v * Math.cos(ghost.th) * dt; ghost.y += ghost.v * Math.sin(ghost.th) * dt;
+  ghost.trail.push([ghost.x, ghost.y]);
+  const what = hitAt(ghost.x, ghost.y);
+  if (what) ghost.crash = { x: ghost.x, y: ghost.y, what };
+}
+
+let acc = 0;
+animate(story, dt => {
+  acc += dt; let n = 0;
+  while (acc >= sim.cfg.dt && n < 6){
+    sim.step(); stepGhost(sim.cfg.dt); stepT += sim.cfg.dt;
+    if (V.play && sim.inSpace) tally[sim.supervisorOn ? 'on' : 'off'] += sim.cfg.dt;
+    // Pull the plug when the robot is heading for something 1-3 s away, so the ghost shows what the stop prevented.
+    // Pull the plug once, when the robot is heading for something, and leave it broken: the scene ends there.
+    if (V.auto && !autoDone && sim.t - enterT > 1.5 && sim.cmd.v > 0.35 && Math.abs(sim.robot.v) > 0.3){
+      const th = timeToHit();
+      if ((th > 1.5 && th < 7) || sim.t - enterT > 7){ startFault(V.auto); autoDone = true; }
+    }
+    const fresh = sim.out.reasons & LOGGED & ~prevReasons;
+    if (fresh && sim.supervisorOn){
+      const bit = REASONS.findIndex((r, i) => fresh & (1 << i));
+      logLines.unshift({ t: sim.t, n: REASONS[bit][0], req: Math.abs(sim.cmd.v), out: Math.abs(sim.out.cmd.v) });
+      logLines = logLines.slice(0, 6);
+    }
+    prevReasons = sim.out.reasons;
+    acc -= sim.cfg.dt; n++;
+  }
+  if (n === 6) acc = 0;
+  const s = sim.snap(true);
+  if (ghost && !faultStart && sim.t > ghost.until + 3) ghost = null;
+  if (ghost && V.play && !s.frozen && !s.blind) ghost = null;   // fault over: the planner is back, so there's nothing to compare
+  if (stale && !s.frozen) stale = null;
+  drawWorld(cv, s, { ...V, ghost, stale });
+
+  $('.v-req').textContent = s.req ? Math.abs(s.req.v).toFixed(2) + ' m/s' : 'silent';
+  $('.v-out').textContent = Math.abs(s.v).toFixed(2) + ' m/s';
+  $('.box.sup').classList.toggle('bypassed', !s.sup);
+  $$('.rule').forEach(e => e.classList.toggle('on', !!(s.reasons & R[e.dataset.n])));
+  if (!V.rules.length && V.supBox){   // before the rules are introduced, just say whether it's stepping in
+    const on = s.sup && (s.reasons & ~R.ACCEL_LIMIT), box = $('.rules');
+    box.innerHTML = `<span class="state${on ? ' on' : ''}">${on ? 'Stepping in' : 'Letting it through'}</span>`;
+  }
+
+  if (V.play) faultButtons();
+  // Fault banner: what went wrong, then how fast the robot stopped.
+  const ban = $('.banner');
+  if (faultStart && (s.frozen || s.blind || faultStart.stopped)){
+    if (s.sup && !faultStart.stopped && Math.abs(s.v) < 1e-3) faultStart.stopped = { dt: sim.t - faultStart.t, d: sim.metrics.odo - faultStart.odo };
+    const what = V.play ? (faultStart.kind === 'freeze' ? 'Planner frozen' : 'Scanner off') : faultStart.kind === 'freeze' ? 'Planner stopped talking' : 'Scanner stopped';
+    const held = (s.frozen || s.blind) && !V.play ? ' and is holding it' : '';   // in play the button's countdown shows the hold
+    ban.textContent = !s.sup ? `${what} · no supervisor, so the wheels keep the last command`
+      : faultStart.stopped ? `${what} · supervisor stopped ${V.play ? 'it' : 'the robot'} in ${faultStart.stopped.dt.toFixed(1)} s${held}` : what;
+    ban.hidden = false;
+    if (!(s.frozen || s.blind) && sim.t - faultStart.t > 6) faultStart = null;
+  } else ban.hidden = true;
+
+  if (V.log) $('.log-lines').innerHTML = logLines.map(l => `<div><span>${l.t.toFixed(1)} s</span><b>${NAMES[l.n]}</b><span>${l.req.toFixed(2)} → ${l.out.toFixed(2)}</span></div>`).join('') || '<div><span></span>waiting…</div>';
+
+  const active = $(`.step[data-s="${cur}"]`);
+  if (active) $$('[data-live]', active).forEach(e => {
+    const k = e.dataset.live, d = s.metrics[k] - (base[k] || 0);
+    e.textContent = k === 'inSpace' ? d.toFixed(1) + ' s' : d;
+  });
+  supBtn.classList.toggle('off', !s.sup); supBtn.setAttribute('aria-checked', s.sup); supBtn.querySelector('.st').textContent = s.sup ? 'On' : 'Off';
+  $('[data-score=on]').textContent = tally.on.toFixed(1) + ' s'; $('[data-score=off]').textContent = tally.off.toFixed(1) + ' s';
+});
+
+// ================= ruler sliders =================
+function ruler(el, o, onInput){
+  el.innerHTML = `<div class="ruler" role="slider" tabindex="0" aria-label="${o.label}" aria-valuemin="${o.min}" aria-valuemax="${o.max}">
+    <div class="r-head"><span class="r-label">${o.label}</span><span class="r-val"></span></div>
+    <div class="r-track"><div class="r-base"></div><div class="r-fill"></div><svg></svg><div class="r-needle"></div></div></div>`;
+  const root = $('.ruler', el), track = $('.r-track', el), svg = $('svg', el);
+  let val = o.value;
+  const frac = x => (x - o.min) / (o.max - o.min);
+  function ticks(){
+    const w = track.clientWidth; let h = '';
+    for (let x = o.min; x <= o.max + 1e-9; x += o.minor){
+      const major = Math.abs(x / o.major - Math.round(x / o.major)) < 1e-6, px = frac(x) * w;
+      h += `<line x1="${px}" x2="${px}" y1="${major ? 30 : 30}" y2="${major ? 38 : 34}" stroke="#9aa3ad" stroke-width="1"/>`;
+      if (major) h += `<text x="${px}" y="52" font-size="11.5" fill="#7d8590" text-anchor="middle">${+x.toFixed(2)}</text>`;
+    }
+    for (const m of o.marks || []){ const px = frac(m.v) * w; h += `<path d="M${px - 4},62 L${px + 4},62 L${px},56 z" fill="#257de0"/><text x="${px}" y="75" font-size="11" fill="#257de0" text-anchor="middle" font-weight="600">${m.text}</text>`; }
+    svg.innerHTML = h;
+  }
+  function set(x, fire = true){
+    val = Math.min(o.max, Math.max(o.min, Math.round(x / o.step) * o.step));
+    const p = frac(val) * 100 + '%';
+    $('.r-fill', el).style.width = p; $('.r-needle', el).style.left = p;
+    $('.r-val', el).textContent = o.fmt(val); root.setAttribute('aria-valuenow', val);
+    if (fire) onInput(val);
+  }
+  const fromEvent = e => { const b = track.getBoundingClientRect(); set(o.min + (e.clientX - b.left) / b.width * (o.max - o.min)); };
+  track.addEventListener('pointerdown', e => { track.setPointerCapture(e.pointerId); fromEvent(e); root.focus(); });
+  track.addEventListener('pointermove', e => { if (track.hasPointerCapture(e.pointerId)) fromEvent(e); });
+  root.addEventListener('keydown', e => {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (d){ e.preventDefault(); set(val + d * o.step); }
+  });
+  new ResizeObserver(ticks).observe(track);
+  set(val, false);
+  return { get: () => val };
+}
+
+// ================= stopping distance =================
+{
+  const svg = $('.stop-svg'), P = { v: 0.5, t: 0.2, a: 1.5 };
+  const S = 300, x0 = 110, gy = 150;
+  function draw(){
+    const dr = P.v * P.t, db = P.v * P.v / (2 * P.a), d = dr + db, xe = x0 + d * S, xp = xe + 0.5 * S;
+    let h = `<line x1="20" x2="980" y1="${gy}" y2="${gy}" stroke="#c9ced5"/>`;
+    for (let m = 0; m <= 2.8; m += 0.5){ const x = x0 + m * S; h += `<line x1="${x}" x2="${x}" y1="${gy}" y2="${gy + 7}" stroke="#9aa3ad"/><text x="${x}" y="${gy + 22}" font-size="12" fill="#7d8590" text-anchor="middle">${m} m</text>`; }
+    const seg = (x, w, fill, txt) => w < 1 ? '' : `<rect x="${x}" y="${gy - 34}" width="${w}" height="22" fill="${fill}"/>` + (w > 60 ? `<text x="${x + w / 2}" y="${gy - 44}" font-size="13" fill="#4a525c" text-anchor="middle">${txt}</text>` : '');
+    h += seg(x0, dr * S, '#a9cbf2', `react ${dr.toFixed(2)} m`) + seg(x0 + dr * S, db * S, '#257de0', `brake ${db.toFixed(2)} m`);
+    h += `<rect x="${xe}" y="${gy - 34}" width="${0.5 * S}" height="22" fill="none" stroke="#9aa3ad" stroke-dasharray="4 3"/><text x="${xe + 0.25 * S}" y="${gy - 44}" font-size="13" fill="#4a525c" text-anchor="middle">buffer 0.5 m</text>`;
+    // robot (side view) and person
+    h += `<g transform="translate(${x0} ${gy})"><rect x="-74" y="-46" width="74" height="34" rx="6" fill="#257de0"/><circle cx="-56" cy="-8" r="8" fill="#22262d"/><circle cx="-18" cy="-8" r="8" fill="#22262d"/><rect x="-46" y="-60" width="18" height="14" rx="3" fill="#16191d"/></g>`;
+    h += `<g transform="translate(${xp + 14} ${gy})"><circle cy="-92" r="11" fill="#f1c27d"/><rect x="-11" y="-78" width="22" height="44" rx="8" fill="#7b61a8"/><rect x="-9" y="-36" width="7" height="36" rx="3" fill="#3b2a20"/><rect x="2" y="-36" width="7" height="36" rx="3" fill="#3b2a20"/></g>`;
+    h += `<line x1="${x0}" x2="${xp}" y1="${gy + 40}" y2="${gy + 40}" stroke="#16191d" stroke-width="1.5"/><line x1="${x0}" x2="${x0}" y1="${gy + 34}" y2="${gy + 46}" stroke="#16191d" stroke-width="1.5"/><line x1="${xp}" x2="${xp}" y1="${gy + 34}" y2="${gy + 46}" stroke="#16191d" stroke-width="1.5"/>`;
+    h += `<text x="${(x0 + xp) / 2}" y="${gy + 60}" font-size="14.5" font-weight="650" fill="#16191d" text-anchor="middle">stops for anyone within ${(d + 0.5).toFixed(2)} m</text>`;
+    svg.innerHTML = h;
+    $('#stopping .formula').innerHTML = `distance = speed × reaction time + speed² / (2 × braking)<br>= ${P.v.toFixed(2)} × ${P.t.toFixed(2)} + ${P.v.toFixed(2)}² / (2 × ${P.a.toFixed(2)}) = <b>${d.toFixed(2)} m</b>, plus the 0.5 m buffer.`;
+  }
+  ruler($('#r-v'), { label: 'Speed', min: 0, max: 1, step: 0.01, minor: 0.05, major: 0.25, value: 0.5, fmt: x => x.toFixed(2) + ' m/s', marks: [{ v: 0.5, text: 'robot limit' }] }, x => { P.v = x; draw(); });
+  ruler($('#r-t'), { label: 'Reaction time', min: 0, max: 0.6, step: 0.01, minor: 0.05, major: 0.2, value: 0.2, fmt: x => x.toFixed(2) + ' s', marks: [{ v: 0.2, text: 'roverwatch' }] }, x => { P.t = x; draw(); });
+  ruler($('#r-a'), { label: 'Braking', min: 0.5, max: 3, step: 0.05, minor: 0.25, major: 0.5, value: 1.5, fmt: x => x.toFixed(2) + ' m/s²', marks: [{ v: 1.5, text: 'roverwatch' }] }, x => { P.a = x; draw(); });
+  draw();
+}
+
+// ================= charts (real data) =================
+const GROUPS = [['none', 'No fault'], ['rogue', 'Rogue planner'], ['freeze', 'Planner freezes'], ['lidar_dropout', 'Scanner drops out']];
+function niceMax(m){ const p = Math.pow(10, Math.floor(Math.log10(m || 1))); for (const f of [1, 2, 2.5, 5, 10]) if (f * p >= m) return f * p; }
+function stripChart(el, rows, o){
+  const VW = 520, VH = 270, L = 46, Rt = 10, T = 12, B = 34, pw = VW - L - Rt, ph = VH - T - B;
+  const groups = GROUPS.filter(g => o.groups.includes(g[0]));
+  const data = rows.filter(r => o.groups.includes(r.fault) && (!o.where || o.where(r)) && r[o.key] !== null);
+  const ymax = o.ymax ?? niceMax(Math.max(...data.map(r => r[o.key])) * 1.05), y = v => T + ph - v / ymax * ph;
+  const gw = pw / groups.length;
+  let h = '';
+  for (let i = 0; i <= 4; i++){ const v = ymax * i / 4, yy = y(v); h += `<line x1="${L}" x2="${VW - Rt}" y1="${yy}" y2="${yy}" stroke="${i ? '#eceef0' : '#b9bfc6'}"/><text x="${L - 8}" y="${yy + 4}" font-size="11.5" fill="#7d8590" text-anchor="end">${+v.toFixed(2)}</text>`; }
+  h += `<text transform="translate(12 ${T + ph / 2}) rotate(-90)" font-size="11.5" fill="#7d8590" text-anchor="middle">${o.unit}</text>`;
+  if (o.ref){ const yy = y(o.ref.v); h += `<line x1="${L}" x2="${VW - Rt}" y1="${yy}" y2="${yy}" stroke="#7d8590" stroke-dasharray="4 3"/><text x="${VW - Rt}" y="${yy - 5}" font-size="11" fill="#4a525c" text-anchor="end">${o.ref.text}</text>`; }
+  let seed = 7; const jit = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 22;
+  const pts = [];
+  groups.forEach(([g, name], gi) => {
+    const cx = L + gw * (gi + 0.5);
+    h += `<text x="${cx}" y="${VH - 12}" font-size="12" fill="#4a525c" text-anchor="middle">${name}</text>`;
+    [false, true].forEach((sup, si) => {
+      const x = cx + (si ? 1 : -1) * Math.min(34, gw * 0.22), vals = data.filter(r => r.fault === g && r.sup === sup);
+      const sorted = vals.map(r => r[o.key]).sort((a, b) => a - b), med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+      vals.forEach(r => pts.push({ x: x + jit(), y: y(r[o.key]), r, sup, name }));
+      if (sorted.length) h += `<line x1="${x - 18}" x2="${x + 18}" y1="${y(med)}" y2="${y(med)}" stroke="#16191d" stroke-width="2"/>`;
+    });
+  });
+  for (const p of pts) h += p.sup
+    ? `<rect x="${p.x - 4.5}" y="${p.y - 4.5}" width="9" height="9" transform="rotate(45 ${p.x} ${p.y})" fill="#257de0" stroke="#fff" stroke-width="1.5"/>`
+    : `<circle cx="${p.x}" cy="${p.y}" r="5" fill="#f47230" stroke="#fff" stroke-width="1.5"/>`;
+  pts.forEach((p, i) => { h += `<circle cx="${p.x}" cy="${p.y}" r="9" fill="transparent" data-i="${i}"/>`; });
+  el.innerHTML = `<h3>${o.title}</h3><p>${o.sub}</p><svg viewBox="0 0 ${VW} ${VH}">${h}</svg><div class="tip" hidden></div>`;
+  const tip = $('.tip', el), svg = $('svg', el);
+  svg.addEventListener('pointermove', e => {
+    const i = e.target.dataset?.i; if (i === undefined){ tip.hidden = true; return; }
+    const p = pts[i], b = svg.getBoundingClientRect(), eb = el.getBoundingClientRect(), k = b.width / VW;
+    tip.textContent = `${p.name} · ${p.sup ? 'supervisor' : 'no supervisor'} · seed ${p.r.seed}: ${o.fmt(p.r[o.key])}`;
+    tip.style.left = (b.left - eb.left + p.x * k) + 'px'; tip.style.top = (b.top - eb.top + p.y * k) + 'px'; tip.hidden = false;
+  });
+  svg.addEventListener('pointerleave', () => tip.hidden = true);
+}
+{ const rows = window.RESULTS;
+  const box = $('#charts'), add = () => { const d = document.createElement('div'); d.className = 'chart'; box.appendChild(d); return d; };
+  stripChart(add(), rows, { key: 'missed_stop_s', groups: ['none', 'rogue', 'freeze', 'lidar_dropout'], title: "Time driving into someone's space", sub: 'Moving toward a person less than 0.5 m away, per 90 s run.', unit: 'seconds', fmt: v => v.toFixed(1) + ' s' });
+  stripChart(add(), rows, { key: 'closest_gap_driving_m', groups: ['none', 'rogue', 'freeze', 'lidar_dropout'], title: 'Closest the robot drove to anyone', sub: "Edge to edge, while moving toward them. People walking into a stopped robot don't count.", unit: 'metres', ymax: 2, ref: { v: 0.5, text: '0.5 m buffer' }, fmt: v => v.toFixed(2) + ' m' });
+  stripChart(add(), rows, { key: 'fault_travel_m', groups: ['freeze', 'lidar_dropout'], where: r => r.speed_at_fault_ms > 0.1, title: 'Distance driven blind', sub: 'After the planner or scanner went quiet, in runs where the robot was moving.', unit: 'metres', fmt: v => v.toFixed(2) + ' m' });
+  stripChart(add(), rows, { key: 'goals_reached', groups: ['none', 'freeze', 'lidar_dropout'], title: 'Goals reached', sub: 'The cost of caution. The rogue planner ignores goals, so it is left out.', unit: 'goals per run', fmt: v => v.toFixed(0) });
+}
+
+// ================= replay (synthetic) =================
+{
+  const el = $('#replay'), DT = 0.05, N = Math.round(40 / DT);
+  const runs = [false, true].map(sup => { const s = new Sim({ seed: 5, planner: 'rogue', supervisor: sup }), f = []; for (let i = 0; i < N; i++){ s.step(); f.push(s.snap(false)); } return f; });
+  el.innerHTML = `<div class="pair">
+      <div><canvas></canvas><div class="cap"><span><span class="sw" style="background:var(--nosup)"></span>No supervisor</span><span>in someone's space <b class="m0"></b></span></div></div>
+      <div><canvas></canvas><div class="cap"><span><span class="sw" style="background:var(--sup)"></span>Supervisor</span><span>in someone's space <b class="m1"></b></span></div></div></div>
+    <div class="bar"><button class="btn play">Pause</button><canvas class="tl"></canvas><span class="t"></span><button class="btn spd">1×</button></div>
+    <p class="foot-note">Mock-up: a run of the in-browser toy. The real page replays a recorded run from its rosbag.</p>`;
+  const cvs = $$('.pair canvas', el), tl = $('canvas.tl', el); cvs.forEach(keepFit);
+  let idx = 0, playing = true, speed = 1;
+  const INTERVENE = R.PERSON_TOO_CLOSE | R.COLLISION_GUARD | R.PERSON_SLOWDOWN | R.RECOVERING;
+  function timeline(){
+    const w = tl.clientWidth, h = 34, dpr = Math.min(2, devicePixelRatio || 1);
+    tl.width = w * dpr; tl.height = h * dpr; const c = tl.getContext('2d'); c.scale(dpr, dpr);
+    c.fillStyle = '#f1f3f5'; c.fillRect(0, 2, w, 13); c.fillRect(0, 19, w, 13);
+    runs.forEach((f, k) => f.forEach((s, i) => {
+      const x = i / N * w, y = k ? 19 : 2;
+      if (k && (s.reasons & INTERVENE)){ c.fillStyle = 'rgba(37,125,224,0.45)'; c.fillRect(x, y, w / N + 0.5, 13); }
+      if (s.inSpace){ c.fillStyle = C.robotFault; c.fillRect(x, y, w / N + 0.5, 13); }
+    }));
+    c.fillStyle = C.ink; c.fillRect(idx / N * w - 1, 0, 2, h);
+  }
+  $('.play', el).onclick = e => { playing = !playing; e.target.textContent = playing ? 'Pause' : 'Play'; };
+  $('.spd', el).onclick = e => { speed = speed === 1 ? 4 : 1; e.target.textContent = speed + '×'; };
+  const scrub = e => { const b = tl.getBoundingClientRect(); idx = Math.max(0, Math.min(N - 1, (e.clientX - b.left) / b.width * N)); };
+  tl.addEventListener('pointerdown', e => { tl.setPointerCapture(e.pointerId); scrub(e); });
+  tl.addEventListener('pointermove', e => { if (tl.hasPointerCapture(e.pointerId)) scrub(e); });
+  animate(el, dt => {
+    if (playing){ idx += dt / DT * speed; if (idx >= N) idx = 0; }
+    const i = Math.min(N - 1, Math.floor(idx));
+    runs.forEach((f, k) => { drawWorld(cvs[k], f[i], { rings: true, chase: true, contacts: true, zones: k ? 2 : 0 }); $('.m' + k, el).textContent = f[i].metrics.inSpace.toFixed(1) + ' s'; });
+    $('.t', el).textContent = runs[0][i].t.toFixed(1) + ' s';
+    timeline();
+  });
+}
+
+// ================= architecture build-up =================
+{
+  const arch = $('svg.arch');
+  const aio = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const n = +e.target.dataset.a;
+    $$('.astep').forEach(s => s.classList.toggle('active', s === e.target));
+    arch.classList.toggle('at2', n === 2); arch.classList.toggle('at3', n === 3);
+  }), { rootMargin: '-58% 0px -32% 0px' });   // the band just under the pinned diagram
+  $$('.astep').forEach(s => aio.observe(s));
+}
+</script>
+</body>
+</html>

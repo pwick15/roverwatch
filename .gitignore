@@ -1,6 +1,7 @@
-# Personal notes, not part of the project
+# Personal notes and local tool config, not part of the project
 TODO.md
 notes/
+.claude/
 
 # macOS
 .DS_Store

@@ -61,3 +61,11 @@ The choices that shaped roverwatch, and why. Newest last.
 **Extraction and plotting are separate.** `analyse.py` needs ROS to read bags and runs in the image; `plots.py` needs only matplotlib and reads the CSV, so figures can be restyled without re-reading 1.4 GB of bags.
 
 **Re-run the whole batch after the simulator fixes.** The odometry fix changes what both Nav2 and the supervisor see, so first-batch numbers couldn't be patched; all 80 runs were recorded again. The first batch is kept aside for comparison.
+
+## Web page
+
+**One static page, no server.** `web/` is plain HTML and JS, so it hosts anywhere (Cloudflare Pages, GitHub Pages) and opens straight from disk. The chart data ships as `results.js` rather than JSON because browsers block `fetch()` on `file://`.
+
+**The interactive room runs a JS copy of the rules, not the C++ core.** `engine.js` mirrors `step()` rule for rule with the same parameters, but its world, people and planner are simplified stand-ins. The page says so and links to the real code. Compiling the core to WebAssembly is the obvious upgrade.
+
+**Charts use the real batch only.** Every number on the page comes from `results/summary.csv` through `analysis/export_web.py`, valid runs only. The animations illustrate; they aren't evidence.
