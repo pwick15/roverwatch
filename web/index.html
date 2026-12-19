@@ -352,8 +352,8 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
     </div></div>
 
     <div class="step" data-s="rogue"><div class="card">
-      <h3>So let's break it on purpose</h3>
-      <p>This planner chases whoever is closest, at twice the robot's speed limit. It's the worst case I could think of.</p>
+      <h3>The worst case: a planner that chases people</h3>
+      <p>This planner drives at whoever is closest, at twice the robot's speed limit.</p>
       <div class="key"><span><span class="sw" style="background:var(--fault-robot)"></span>Robot driving into someone's space</span></div>
       <p class="live">Time in someone's space: <span data-live="inSpace">0.0 s</span></p>
     </div></div>
@@ -473,12 +473,12 @@ table.t td:first-child{white-space:nowrap;color:var(--ink3)}
 
 <section class="sec" id="built">
   <h2>What I built</h2>
-  <p class="lead">The animations above run a simplified JavaScript copy of the rules so they work in a browser. The real system is a C++ supervisor, a ROS&nbsp;2 node around it, and a simulated experiment that tries to break it.</p>
+  <p class="lead">The animations above run a simplified JavaScript copy of the rules so they work in a browser. The real system is a C++ supervisor, a ROS&nbsp;2 node around it, and a simulated experiment that tests it under faults.</p>
   <div class="arch-story">
     <div class="arch-steps">
       <div class="astep" data-a="1"><div><h3>On the robot</h3><p>The supervisor listens to the planner, the laser scanner and the wheel speeds. It's the only thing allowed to talk to the wheels.</p></div></div>
       <div class="astep" data-a="2"><div><h3>The core is small on purpose</h3><p>The rules are plain C++17 with no memory allocation and no ROS, run at a fixed rate. That keeps it small enough to check by hand and to move onto a microcontroller later. A thin ROS&nbsp;2 node connects it to everything else.</p></div></div>
-      <div class="astep" data-a="3"><div><h3>Then I tried to break it</h3><p>I inject faults on purpose, record every run, and score it in Python against the simulator's ground truth.</p></div></div>
+      <div class="astep" data-a="3"><div><h3>Then I tested it</h3><p>Each simulated run adds a fault (a planner that chases people, a frozen planner or the LiDAR dropping out), records everything, and is scored in Python against the simulator's ground truth.</p></div></div>
     </div>
     <div class="arch-stage">
       <svg class="arch arch-d" viewBox="0 0 900 300" role="img" aria-label="Planner, LiDAR and odometry feed the supervisor, which drives the wheels; runs are recorded and analysed against ground truth">
